@@ -2,14 +2,28 @@
 
 Target: a stable, personally reviewed Picard 3 plugin, registered as a community plugin using semantic version tags.
 
-## Before tagging
+## Release candidate preparation
+
+- [x] Freeze the runtime code at development version 0.2.6 (commit 07fbade).
+- [x] Record live tests of barcode, relationship and strict artist/album lookups, including provider fallback and album removal.
+- [x] Record the successful regression of the search category filter.
+- [x] Verify the 0.2.6 CI run: 52 tests, Ruff lint/format and official manifest validation.
+- [x] Prepare release notes and document the outstanding checks.
+- [ ] Verify CI on the final candidate commit.
+- [ ] Review and tag the candidate as `v0.3.0-rc.1`.
+
+The candidate is for limited testing, not a stable release or registry submission.
+Do not interpret the AI-assisted source review as the maintainer's personal review.
+
+## Before a stable release or registry submission
 
 - [ ] Personally review all AI-assisted code, including asynchronous request lifecycle and error paths.
-- [ ] Test against a real Picard installation, not only the mock API.
+- [ ] Complete the remaining manual tests and record the actual Picard version and tested commit.
 - [ ] Confirm JPC permits the intended automated requests and local cover use; document any conditions or limits.
 - [ ] Verify actual JPC search results and product JSON-LD (including no-result and malformed responses).
 - [ ] Verify missing images and placeholder responses.
-- [ ] Audit HTTP errors, timeouts, cancellation, album removal, plugin disable and request volume.
+- [ ] Audit HTTP errors, timeouts, cancellation, album removal, reload of an in-progress album, plugin disable and request volume.
+- [ ] Monitor the unreproduced Opus IV processing omission; investigate if it recurs.
 - [ ] Run the official manifest validator and all CI checks.
 
 ## Manual acceptance matrix
@@ -32,6 +46,7 @@ See [TEST_REPORT.md](TEST_REPORT.md) for the initial live test results. Re-test 
 | Settings reopen / restart / restore defaults | Correct values, no disabled options page |
 | English / German UI | All labels readable, translations consistent |
 | Album removed or network cancelled | No stuck queue, exception or unwanted request |
+| Reload the same album mid-lookup | No stale cover assignment, unknown task completion or stuck provider queue; latest load completes |
 | JPC unavailable | Other providers can continue |
 
 ## Registry submission

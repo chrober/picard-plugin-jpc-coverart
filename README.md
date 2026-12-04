@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Development version (0.2.6). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Release candidate preparation (0.3.0-rc.1; not yet tagged). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -53,7 +53,8 @@ title, format and catalogue number or matching track order plus year/label evide
 known contradictory edition fields and tied distinct barcodes are rejected. Relaxed mode
 requires matching artist/title and rejects known barcode or format conflicts, then ranks
 edition evidence. Release group mode allows different editions and selects the first
-matching artist/title. No automatic MusicBrainz edits are made.
+matching artist/title. This is a title/artist heuristic, not a verification of a
+MusicBrainz release-group identifier. No automatic MusicBrainz edits are made.
 
 ## Scope and limitations
 
@@ -64,14 +65,14 @@ matching artist/title. No automatic MusicBrainz edits are made.
   and embedding using the user's own cover art settings.
 - No official JPC API or license for public redistribution is assumed.
   JPC image availability and use remain subject to the applicable rights and
-  terms. Do not use this prototype for bulk downloads or redistribution.
+  terms. Do not use this plugin for bulk downloads or redistribution.
 - Direct barcode URL lookup is not an official documented JPC API. Missing
   images and placeholder responses still need live verification. A valid barcode alone does not establish that JPC has
   the exact cover. Inspect the returned image before saving.
 - The provider API was checked against Picard 3.0.5 source; offline tests use
   a mock API matching Picard's configuration access (including the absence of dict.get()). The original 600-pixel provider has been manually verified in Picard;
   all three lookup methods have since been verified with real JPC responses in Picard.
-  See [the manual test report](docs/TEST_REPORT.md) for verified scenarios and outstanding tests.
+  See [the manual test report](docs/TEST_REPORT.md) for verified scenarios and outstanding tests, and [the changelog](CHANGELOG.md) for release notes.
   A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
 ## Privacy and third-party service

@@ -60,13 +60,33 @@ changes were partially verified in the following 0.2.5 tests.
 - Isolated retest of [Abigor – Opus IV](https://musicbrainz.org/release/1fd20c29-8234-418b-9efe-ce1e8e14f8b6): cached 394904-byte JPEG, 2400 × 2400; processed to 800 × 800 and assigned to metadata. The earlier omission did not reproduce. Cause remains unknown; monitor during RC testing rather than assume a fix.
 - Two barcode-free Aethernaeum releases ([Wanderungen durch den Daemmerwald](https://musicbrainz.org/release/0ffbda6e-4c1b-444f-bcd3-2a79dfa280bf), [Zwischen zwei Welten](https://musicbrainz.org/release/9013f09d-2783-47d2-9b4c-e114231bcba0)): twelve candidate pages (eleven books, one movie), all rejected for missing usable music metadata. Both lookups continued successfully to other providers. All twelve product pages were served from the plugin's HTML cache; this test does not demonstrate twelve live product requests.
 
-## Version 0.2.6 follow-up required
+## Version 0.2.6 follow-up (2026-12-04)
 
-The search-only category filter now skips known book paths before applying the
-six-product budget and ranks likely artist/title slugs, then music categories
-above unknown and movie categories. Unknown categories and movie links remain
-eligible; direct URL relationships are unchanged. Re-test the two Aethernaeum
-releases and a known successful search. The exact number of remaining candidates
-depends on the full search HTML; the earlier logs only show the six selected
-links per search. Successful lookup without a barcode, relaxed matching,
-cross-edition group matching and settings persistence remain open.
+- Aethernaeum: the two barcode-free releases were reloaded. Each search selected one product instead of six: a score for Wanderungen durch den Daemmerwald and a movie for Zwischen zwei Welten. Both were rejected. No book product pages were requested; fanart.tv and Cover Art Archive provided the respective covers.
+- Across these two searches, selected product pages decreased from twelve to two (83.3%). This is a comparison of selected candidates, not a cold-download timing comparison: the 0.2.5 product pages came from the plugin cache.
+- A repeat with the direct barcode and relationship lookup methods bypassed confirmed the strict search path on the Strange Kind of Women CD. Six products were considered. Product 12922508 received score 19 with matching format, medium count, track count, year, label and track sequence; the LP was rejected for title mismatch, three other candidates for artist mismatch, and one lacked usable product metadata. The 2400 × 2400 cached JPEG was processed and assigned to metadata.
+- All eight registered JPC request tasks in the final three-release run completed. The two Aethernaeum searches used cached HTML and continued to the next provider.
+- CI on [07fbade](https://github.com/chrober/picard-plugin-jpc-coverart/commit/07fbade9663fcac0d09f990ecb6401e018e318a5): [52 tests, compilation, Ruff lint and formatting, official registry manifest validation passed](https://github.com/chrober/picard-plugin-jpc-coverart/actions/runs/47348296332).
+
+## Release candidate scope
+
+The runtime code is frozen at 0.2.6 for v0.3.0-rc.1 preparation. The live checks
+above support a limited RC test phase, not full stable-release acceptance.
+The precise installed Picard patch version and exact installed plugin revision
+remain unrecorded in the supplied logs.
+
+An AI-assisted source review against Picard release-3.0.5 confirmed that
+PluginApi.web_service exposes the actual WebService and that the provider
+uses the documented asynchronous WAIT/next_in_queue contract, task API and
+post-removal hook. This is not a human code-review sign-off.
+
+Additional lifecycle scenario to test: reloading the same album while an
+asynchronous lookup is pending. Picard Album.load clears pending tasks, whereas
+the plugin checks album object identity. A stale lookup could potentially survive
+a reload; this has not been demonstrated in the logs and no fix is claimed.
+Check for stale assignments, unknown-task completion warnings and queue stalls.
+Do not assume the earlier Opus IV processing omission shares this cause.
+
+No further search-ranking changes are planned for this candidate. The remaining
+manual checks listed above and the maintainer's personal review remain open.
+JPC usage permission has not been confirmed.

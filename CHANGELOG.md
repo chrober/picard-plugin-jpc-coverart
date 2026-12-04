@@ -1,0 +1,47 @@
+# Changelog
+
+## 0.3.0-rc.1 (prepared; not yet tagged)
+
+First proposed release candidate of JPC Cover Art for MusicBrainz Picard 3.
+Consolidates the development work through 0.2.6. Intended for limited testing,
+not yet a stable release or registry submission.
+
+### Cover art and settings
+
+- EAN-13 and UPC-A lookup with check-digit validation.
+- Lookup using a MusicBrainz JPC product URL relationship.
+- Artist and album search with strict, relaxed and release-group matching.
+  Release-group mode is an artist/title heuristic and may return another edition.
+- Configurable requested image width (600, 1200 or 2400 px) and smaller-size fallback.
+- Optional square-only filtering. Once a valid rectangular image is found,
+  smaller variants of that barcode are skipped.
+- Native Picard settings, English and German translations.
+
+### Reliability and efficiency
+
+- Uses Picard's asynchronous web service and normal provider queue.
+- Bounded request count, response sizes, image dimensions and in-memory HTML cache.
+- Cancellation and album-removal handling, request deadline and HTTP cooldown.
+- Deduplicated product URLs; book-category links excluded from search results,
+  likely music products prioritized within a six-product budget.
+- Debug diagnostics for matching decisions and cache hits.
+- JPC-specific compatibility workaround for missing format information in
+  preloaded cover images; Picard handles resizing, conversion and storage.
+
+### Verification and limitations
+
+- 52 automated tests plus lint, formatting and official registry manifest validation
+  passed on the 0.2.6 runtime baseline.
+- Real Picard logs confirm the three lookup methods, strict matching, filtering,
+  multiple albums, queued-request cancellation and fallback to other providers.
+- Successful searches without a barcode, relaxed and cross-edition group matching,
+  settings persistence and additional lifecycle cases still need manual verification.
+- One JPC image was queued but not processed in a multi-album run; the isolated
+  retest succeeded. Root cause is unknown. See the [test report](docs/TEST_REPORT.md).
+- No official JPC API or permission for public artwork redistribution is assumed.
+  No artwork uploads or MusicBrainz edits are performed.
+- Maintainer review, JPC usage clarification and stable-release acceptance are
+  required before submitting to the Picard plugin registry.
+
+See [README](README.md) for installation, configuration, privacy and limitations,
+and [release checklist](docs/RELEASE_CHECKLIST.md) for the remaining gates.
