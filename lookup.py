@@ -10,7 +10,7 @@ from .barcode import normalize_barcode
 BASE = "https://www.jpc.de"
 MAX_PRODUCTS = 6
 DEFAULTS = {"barcode_lookup": True, "url_lookup": True, "search_lookup": True,
-            "matching": "strict"}
+            "matching": "strict", "square_only": False}
 MODES = ("strict", "relaxed", "group")
 
 

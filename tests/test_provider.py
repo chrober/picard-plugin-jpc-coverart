@@ -64,6 +64,9 @@ class CheckBox:
         self.checked = False
         self.toggled = types.SimpleNamespace(connect=lambda callback: None)
 
+    def setToolTip(self, text):
+        self.tooltip = text
+
     def setChecked(self, value):
         self.checked = value
 
@@ -79,9 +82,26 @@ class Widget:
         return lambda *args: None
 
 
+class IdentificationError(Exception):
+    pass
+
+
+JPEG_FORMAT = types.SimpleNamespace(mime="image/jpeg", extension=".jpg")
+
+
+def fake_identify(data):
+    if data.startswith(b"invalid"):
+        raise IdentificationError("unrecognized image")
+    width, height = (2400, 2170) if data.startswith(b"rectangle") else (2400, 2400)
+    return types.SimpleNamespace(width=width, height=height, format_info=JPEG_FORMAT)
+
+
 class CoverArtImage:
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
+        if "data" in kwargs:
+            info = fake_identify(kwargs["data"])
+            self.width, self.height = info.width, info.height
 
 
 class CoverArtProvider:
@@ -111,6 +131,9 @@ api = types.ModuleType("picard.plugin3.api")
 api.CoverArtImage = CoverArtImage
 api.CoverArtProvider = CoverArtProvider
 api.ProviderOptions = ProviderOptions
+imageinfo = types.ModuleType("picard.util.imageinfo")
+imageinfo.IdentificationError = IdentificationError
+imageinfo.identify = fake_identify
 qt = types.ModuleType("PyQt6.QtWidgets")
 qt.QComboBox = ComboBox
 qt.QCheckBox = CheckBox
@@ -122,7 +145,7 @@ spec = importlib.util.spec_from_file_location(
     "jpc_test_plugin", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
 )
 plugin = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, spec.name: plugin}):
+with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, "picard.util.imageinfo": imageinfo, spec.name: plugin}):
     spec.loader.exec_module(plugin)
 
 
@@ -167,9 +190,13 @@ class Tests(unittest.TestCase):
 
     def test_registration(self):
         registered = []
+        filters = []
         config = PluginConfig()
         plugin.enable(types.SimpleNamespace(
-            plugin_config=config, register_cover_art_provider=registered.append))
+            plugin_config=config, register_cover_art_provider=registered.append,
+            register_cover_art_filter=filters.append))
+        self.assertEqual(filters, [plugin.filter_jpc_image])
+        self.assertFalse(config["square_only"])
         self.assertEqual(registered, [plugin.JPCProvider])
         self.assertEqual(config["image_width"], 2400)
         self.assertEqual(plugin.JPCProvider.OPTIONS, plugin.JPCOptions)
@@ -290,7 +317,7 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(plugin.search_results(html), [PRODUCT_URL])
         self.assertIsNone(plugin.parse_product(product_html(), PRODUCT_URL.replace("12922508", "12922487")))
 
-    def async_provider(self, barcode=None, relationship=False, search=False, responses=None):
+    def async_provider(self, barcode=None, relationship=False, search=False, responses=None, square_only=False):
         provider = Tests().provider(barcode)
         provider.metadata.update(albumartist="Strange Kind Of Women", album="Made In Germany I: Live",
                                  media="CD", date="2026", label="Ruf")
@@ -302,6 +329,7 @@ class LookupTests(unittest.TestCase):
         for key, default in plugin.DEFAULTS.items():
             config.register_option(key, default)
         config["search_lookup"] = search
+        config["square_only"] = square_only
         requests, active = [], set()
         responses = responses or {}
         def download_url(url, handler, priority):
@@ -366,15 +394,93 @@ class LookupTests(unittest.TestCase):
         page.api = types.SimpleNamespace(plugin_config=config)
         page.load()
         self.assertTrue(page.search_lookup.isChecked())
+        self.assertFalse(page.square_only.isChecked())
+        page.square_only.setChecked(True)
         page.search_lookup.setChecked(False)
         page.matching.setCurrentIndex(page.matching.findData("group"))
         page.save()
         reopened = plugin.JPCOptions()
         reopened.api = page.api
         reopened.load()
+        self.assertTrue(reopened.square_only.isChecked())
         self.assertFalse(reopened.search_lookup.isChecked())
         self.assertFalse(reopened.matching.enabled)
         self.assertEqual(reopened.matching.currentData(), "group")
+
+    def test_square_only_rejects_rectangle_and_tries_next_size(self):
+        urls = plugin.cover_urls("0710347134121")
+        provider, requests = self.async_provider(barcode="0710347134121", search=True,
+            square_only=True, responses={urls[0]: b"rectangle" * 200, urls[1]: b"x" * 1500})
+        self.assertEqual(requests, urls[:2])
+        self.assertEqual([image.url for image in provider.queued], [urls[1]])
+
+    def test_rectangles_allowed_by_default(self):
+        url = plugin.cover_urls("0710347134121")[0]
+        provider, requests = self.async_provider(barcode="0710347134121", search=True,
+            responses={url: b"rectangle" * 200})
+        self.assertEqual(requests, [url])
+        self.assertEqual(provider.queued[0].height, 2170)
+
+    def test_square_only_exhaustion_continues_to_search(self):
+        urls = plugin.cover_urls("0710347134121")
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        provider, requests = self.async_provider(barcode="0710347134121", search=True,
+            square_only=True, responses={url: b"rectangle" * 200 for url in urls})
+        self.assertEqual(requests, urls + [query])
+        self.assertEqual(provider.queued, [])
+
+    def test_square_only_relationship_lookup(self):
+        urls = plugin.cover_urls("0710347134121")
+        provider, requests = self.async_provider(relationship=True, square_only=True,
+            responses={PRODUCT_URL: product_html().encode(),
+                       urls[0]: b"rectangle" * 200, urls[1]: b"x" * 1500})
+        self.assertEqual(requests, [PRODUCT_URL] + urls[:2])
+        self.assertEqual(provider.queued[0].url, urls[1])
+
+    def test_square_only_search_lookup(self):
+        urls = plugin.cover_urls("0710347134121")
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        provider, requests = self.async_provider(search=True, square_only=True,
+            responses={query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
+                       PRODUCT_URL: product_html().encode(), urls[0]: b"rectangle" * 200,
+                       urls[1]: b"x" * 1500})
+        self.assertEqual(requests, [query, PRODUCT_URL] + urls[:2])
+        self.assertEqual(provider.queued[0].url, urls[1])
+
+
+class FilterTests(unittest.TestCase):
+    def config_api(self, square_only=False):
+        config = PluginConfig()
+        config.register_option("square_only", False)
+        config["square_only"] = square_only
+        return types.SimpleNamespace(plugin_config=config, logger=types.SimpleNamespace(debug=lambda *a: None))
+
+    def test_preloaded_image_missing_format_is_repaired(self):
+        image = plugin.JPCCoverArtImage(data=b"x" * 1500)
+        info = types.SimpleNamespace(width=2400, height=2400, format_info=None,
+                                     mime="image/jpeg", extension=".jpg")
+        self.assertTrue(plugin.filter_jpc_image(self.config_api(), image.data, info, None, image))
+        self.assertIs(info.format_info, JPEG_FORMAT)
+        self.assertEqual(info.mime, "image/jpeg")
+        self.assertEqual(info.extension, ".jpg")
+
+    def test_native_download_filter_rejects_rectangle_only_when_enabled(self):
+        image = plugin.JPCCoverArtImage(url="https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg")
+        info = types.SimpleNamespace(width=2400, height=2170, format_info=JPEG_FORMAT)
+        self.assertFalse(plugin.filter_jpc_image(self.config_api(True), b"", info, None, image))
+        self.assertTrue(plugin.filter_jpc_image(self.config_api(False), b"", info, None, image))
+        self.assertIs(info.format_info, JPEG_FORMAT)
+        info.height = 2400
+        self.assertTrue(plugin.filter_jpc_image(self.config_api(True), b"", info, None, image))
+
+    def test_filter_does_not_affect_other_providers(self):
+        info = types.SimpleNamespace(width=2400, height=2170, format_info=None)
+        self.assertTrue(plugin.filter_jpc_image(self.config_api(True), b"invalid", info, None, CoverArtImage()))
+        self.assertIsNone(info.format_info)
+
+    def test_missing_format_with_invalid_data_is_rejected(self):
+        info = types.SimpleNamespace(width=600, height=600, format_info=None)
+        self.assertFalse(plugin.filter_jpc_image(self.config_api(), b"invalid", info, None, plugin.JPCCoverArtImage()))
 
 
 if __name__ == "__main__":

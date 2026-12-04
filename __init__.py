@@ -4,6 +4,7 @@ from itertools import count
 
 from PyQt6.QtCore import QTimer
 from picard.plugin3.api import CoverArtImage, CoverArtProvider
+from picard.util.imageinfo import IdentificationError, identify
 
 from .barcode import DEFAULT_IMAGE_WIDTH, WIDTH_OPTION, cover_urls, normalize_barcode
 from .lookup import (DEFAULTS, MODES, choose_candidate, parse_product, relationship_urls,
@@ -17,6 +18,37 @@ _TASKS = count()
 class JPCCoverArtImage(CoverArtImage):
     sourceprefix = "JPC"
     support_types = False
+
+
+def _square(width, height):
+    return width > 0 and width == height
+
+
+def filter_jpc_image(api, data, image_info, album, image):
+    """Repair Picard 3.0.5 preloaded-image metadata and filter only JPC art."""
+    if not isinstance(image, JPCCoverArtImage):
+        return True
+    if api.plugin_config["square_only"] and not _square(image_info.width, image_info.height):
+        api.logger.debug("JPC rejected non-square cover: %s x %s",
+                         image_info.width, image_info.height)
+        return False
+
+    # Picard 3.0.5 reconstructs ImageInfo for preloaded CoverArtImage data
+    # without format_info. The same object is passed to the image processors
+    # after filters, so restore the detected format here before processing.
+    # No-op on versions which already preserve format_info.
+    if image_info.format_info is None:
+        try:
+            detected = identify(data)
+        except IdentificationError:
+            api.logger.debug("JPC rejected unrecognized image data")
+            return False
+        image_info.format_info = detected.format_info
+        if image_info.format_info is None:
+            return False
+        image_info.mime = detected.format_info.mime
+        image_info.extension = detected.format_info.extension
+    return True
 
 
 class JPCProvider(CoverArtProvider):
@@ -44,6 +76,7 @@ class JPCProvider(CoverArtProvider):
             return self.QueueState.FINISHED
         barcode, relations, search = self._methods()
         self.width = self.api.plugin_config[WIDTH_OPTION]
+        self.square_only = self._setting("square_only")
         if not relations and not search:
             for url in cover_urls(barcode, self.width):
                 self.queue_put(JPCCoverArtImage(url=url, types=["front"], is_front=True))
@@ -112,9 +145,13 @@ class JPCProvider(CoverArtProvider):
                     except Exception:
                         self.api.logger.debug("JPC rejected image %s", url)
                     else:
-                        self.queue_put(image)
-                        self._finish()
-                        return
+                        if self.square_only and not _square(image.width, image.height):
+                            self.api.logger.debug("JPC rejected non-square cover: %s x %s",
+                                                  image.width, image.height)
+                        else:
+                            self.queue_put(image)
+                            self._finish()
+                            return
                 advance()
             self._request(url, received)
         advance()
@@ -172,3 +209,4 @@ def enable(api):
     for key, default in DEFAULTS.items():
         api.plugin_config.register_option(key, default)
     api.register_cover_art_provider(JPCProvider)
+    api.register_cover_art_filter(filter_jpc_image)

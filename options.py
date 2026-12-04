@@ -32,6 +32,9 @@ class JPCOptions(ProviderOptions):
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(hint)
+        self.square_only = QCheckBox("Only accept square cover images", self)
+        self.square_only.setToolTip("Require equal image width and height. Non-square JPC images are skipped, not cropped or stretched.")
+        layout.addWidget(self.square_only)
         layout.addWidget(QLabel("Lookup methods (in order):", self))
         for key, label in (("barcode_lookup", "Barcode lookup"),
                            ("url_lookup", "JPC URL relationship lookup"),
@@ -55,7 +58,7 @@ class JPCOptions(ProviderOptions):
     def load(self):
         width = normalize_width(self.api.plugin_config[WIDTH_OPTION])
         self.image_width.setCurrentIndex(self.image_width.findData(width))
-        for key in ('barcode_lookup', 'url_lookup', 'search_lookup'):
+        for key in ('barcode_lookup', 'url_lookup', 'search_lookup', 'square_only'):
             value = self.api.plugin_config[key]
             getattr(self, key).setChecked(DEFAULTS[key] if value is None else bool(value))
         mode = self.api.plugin_config['matching']
@@ -64,6 +67,6 @@ class JPCOptions(ProviderOptions):
 
     def save(self):
         self.api.plugin_config[WIDTH_OPTION] = normalize_width(self.image_width.currentData())
-        for key in ('barcode_lookup', 'url_lookup', 'search_lookup'):
+        for key in ('barcode_lookup', 'url_lookup', 'search_lookup', 'square_only'):
             self.api.plugin_config[key] = getattr(self, key).isChecked()
         self.api.plugin_config['matching'] = self.matching.currentData() or 'strict'

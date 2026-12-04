@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Early test version (0.2.0). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Early test version (0.2.1). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -30,6 +30,11 @@ tries the next smaller candidate (2400 → 1200 → 600, or 1200 → 600).
 Once a front image is accepted, the remaining candidates are skipped.
 Picard's separate cover art processing settings still apply.
 
+**Only accept square cover images** (off by default) requires equal original
+width and height for JPC images. Rectangular covers are skipped, never cropped,
+padded or stretched by the plugin. The next size or enabled lookup method is
+tried where applicable; other providers are unaffected.
+
 ### Lookup methods
 Enable or disable barcode, JPC product URL relationship, and artist/album search independently.
 Methods run in that order. The first valid downloaded image is queued for Picard processing.
@@ -57,6 +62,13 @@ matching artist/title. No automatic MusicBrainz edits are made.
 - The provider API was checked against Picard 3.0.5 source; offline tests use
   a mock API matching Picard's configuration access (including the absence of dict.get()). The original 600-pixel provider has been manually verified in Picard;
   the alternative lookup workflow and actual search URL/HTML need manual integration testing. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
+
+## Picard compatibility
+
+Picard 3.0.5 reconstructs metadata for preloaded images without `format_info`.
+A JPC-only cover art filter restores the detected format before Picard's normal
+processing, avoiding the encoding error without downloading the image twice.
+The workaround is inactive when Picard already supplies format information.
 
 ## Tests
 

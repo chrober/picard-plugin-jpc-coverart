@@ -2,7 +2,7 @@ uuid = "b70eea57-a3c9-4181-ad18-951d88c2ea3b"
 name = "JPC Cover Art"
 description = "Find front cover art on jpc.de using barcode, JPC links, or artist and album search."
 long_description = """
-Adds JPC as a cover art provider for MusicBrainz Picard 3. Configurable barcode, JPC URL relationship and artist/album lookups, conservative edition matching and descending image widths (2400, 1200, 600 px). Does not upload images or modify MusicBrainz data.
+Adds JPC as a cover art provider for MusicBrainz Picard 3. Configurable barcode, JPC URL relationship and artist/album lookups, conservative edition matching and descending image widths (2400, 1200, 600 px) and optional square-only cover filtering. Does not upload images or modify MusicBrainz data.
 """
 api = ["3.0"]
 interfaces = ["qt-gui"]
