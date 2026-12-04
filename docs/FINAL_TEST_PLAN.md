@@ -11,6 +11,8 @@ Do not repeat the whole test matrix unless runtime code changes.
 
 ## 1. Settings and persistence (no JPC traffic required)
 
+Status: maintainer reported successful completion on 2026-12-04.
+
 - Update the plugin from main, restart Picard, and inspect its information.
 - In Options > Cover Art > JPC set width 1200, square-only on, barcode and
   relationship lookup off, search on and relaxed matching. Save, reopen,
@@ -25,6 +27,9 @@ Do not repeat the whole test matrix unless runtime code changes.
   Restore the preferred language.
 
 ## 2. Image sizes and local saving
+
+Status: maintainer reported successful completion on 2026-12-04. Optional
+subcases and smaller-size fallback have no separate confirmation.
 
 Temporarily put JPC first and disable other cover art providers for isolated
 positive/negative checks. Use disposable copies of local audio files for
@@ -69,9 +74,23 @@ square-only off, width 600. Disable other providers to isolate JPC.
   Verify artwork visually. Group matching is not a MusicBrainz ID lookup.
 - The known Strange Kind of Women CD is a useful positive control but it
   has a barcode and cannot prove barcode-free or cross-edition matching.
-  Exact suitable editions for the above positive search cases remain to be
-  identified. Record unavailable or unsuitable fixtures as not tested,
-  not as passed.
+  Record unavailable or unsuitable fixtures as not tested, not as passed.
+
+### Suggested concrete fixtures for relaxed and group matching
+
+Public listings were checked on 2026-12-04. These are candidate fixtures,
+not results of running the plugin.
+
+- Relaxed: [Alice in Chains – Dirt, European 2001 CD](https://musicbrainz.org/release/27e080ab-ceb7-4a85-80b8-d7315ab67021)
+  has barcode 5099747233029; [JPC CD 3944705](https://www.jpc.de/jpcng/poprock/detail/-/art/Alice-In-Chains-Dirt/hnum/3944705)
+  lists the same barcode, CD format and a 1992 release date. Expect strict
+  rejection and relaxed eligibility if the search returns this product and
+  its structured metadata is usable. Check for ambiguity.
+- Group: [Alice in Chains – Dirt, 2022 Digital Media](https://musicbrainz.org/release/e83ad027-db6b-4dc8-aaa5-866a00d1e17f),
+  barcode 074645247526; compare with the same JPC CD. Expect strict/relaxed
+  rejection of that CD (barcode and format differ) and group eligibility
+  if artist/title match exactly. Check the actual selected product.
+- A genuinely barcode-free, successful strict fixture is still needed.
 
 ## 4. Lifecycle and fallback
 

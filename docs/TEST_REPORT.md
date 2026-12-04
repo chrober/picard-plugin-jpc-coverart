@@ -6,7 +6,7 @@
 - Windows desktop, MusicBrainz Picard 3; target API checked against Picard 3.0.5. Exact installed Picard patch version was not captured in the supplied logs.
 - JPC Cover Art development version 0.2.4 (reported test baseline; commit [de74ca7](https://github.com/chrober/picard-plugin-jpc-coverart/commit/de74ca7738a717775e082b8f8009955377b38427)). Exact installed plugin commit was not independently recorded.
 - Source: manual debug logs supplied by the tester. No raw logs are included because they may contain credentials, file paths and other private information.
-- Success means observed retrieval and Picard metadata processing, not a verified write to disk. Cached image responses are noted; timings are not cold-download benchmarks.
+- For the original debug-log runs, success means observed retrieval and Picard metadata processing, not a verified write to disk. The later maintainer-reported saving test is recorded separately below. Cached image responses are noted; timings are not cold-download benchmarks.
 
 ## Results
 
@@ -39,8 +39,7 @@
 - Successful lookup for a release with a genuinely absent barcode.
 - Relaxed mode, with an edition difference that strict mode rejects.
 - Group mode choosing a different medium/edition; verify the returned artwork visually.
-- Square-only disabled with a rectangular JPC image; all requested image widths and successful smaller-image fallback.
-- Settings persistence after restart, restore defaults, English/German UI, all lookup methods disabled.
+- Successful smaller-image fallback (offline tests cover this; no live positive example confirmed).
 - Active HTTP transfer cancellation, plugin disable mid-request, timeout and server cooldown (prefer controlled/offline simulation over deliberate requests to trigger server limits).
 - Actual JPC placeholder artwork and visual verification of cover suitability.
 - Confirm human review and personal testing before registry submission. Review current third-party terms and host-specific crawler rules as described in [THIRD_PARTY_USAGE.md](THIRD_PARTY_USAGE.md).
@@ -91,3 +90,13 @@ Do not assume the earlier Opus IV processing omission shares this cause.
 No further search-ranking changes are planned for this release. The remaining
 manual checks listed above and the maintainer's personal review remain open.
 The maintainer has elected not to request express JPC permission. No such permission has been obtained; see [third-party usage notes](THIRD_PARTY_USAGE.md).
+
+## Final acceptance: settings and image storage (2026-12-04)
+
+The maintainer reported successful completion of test blocks 1 and 2 in
+[FINAL_TEST_PLAN.md](FINAL_TEST_PLAN.md): settings/persistence and image widths,
+rectangular image acceptance with square-only off, and local saving. This is
+a block-level manual confirmation, not a new debug-log analysis. Individual
+measurements, installed Picard patch version, exact plugin revision and whether
+optional controls or external image saving were exercised were not supplied.
+Successful smaller-size fallback remains separately unconfirmed in live use.
