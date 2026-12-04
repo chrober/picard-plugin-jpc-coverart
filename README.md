@@ -75,9 +75,30 @@ MusicBrainz release-group identifier. No automatic MusicBrainz edits are made.
   See [the manual test report](docs/TEST_REPORT.md) for verified scenarios and outstanding tests, and [the changelog](CHANGELOG.md) for release notes.
   A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
+## Intended use
+
+JPC Cover Art is an independent, non-commercial open-source project intended
+to help users manage cover artwork in their personal music collections.
+
+The plugin retrieves publicly accessible images and product metadata directly
+from JPC on behalf of the user. It does not redistribute artwork, maintain a
+separate product database, or upload content to MusicBrainz or the Cover Art Archive.
+
+This project is not affiliated with, endorsed by, or sponsored by JPC or
+MusicBrainz. No rights to third-party artwork or metadata are granted by the
+plugin's software license.
+
+Users must comply with applicable copyright laws and third-party terms of use.
+The plugin is not intended for commercial data extraction, systematic harvesting,
+or redistribution of artwork. This describes the intended use of third-party
+content, not additional restrictions on the GPL-licensed software.
+
+No express permission from JPC has been obtained. Public accessibility and the
+absence of a matching robots.txt exclusion do not establish a license or legal
+authorization. See [third-party usage notes](docs/THIRD_PARTY_USAGE.md).
+
 ## Privacy and third-party service
 
-This is an independent community project, not affiliated with or endorsed by JPC or MusicBrainz.
 When enabled, the provider sends HTTP requests directly to JPC using Picard's web service:
 
 - Barcode lookup: the release EAN/UPC is included in the image URL.
@@ -92,9 +113,9 @@ responses, and cleared when the plugin is enabled. Picard's own networking and c
 also apply. Any lookup method can be disabled independently.
 
 See [JPC's legal and privacy information](https://www.jpc.de/jpcng/home/static/-/page/rechtliches.html).
-The plugin's GPL license covers code, not downloaded artwork. Do not redistribute artwork without
-appropriate rights. Public registry submission is pending clarification of JPC's terms and
-completion of the manual review and test plan in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+Public registry submission is subject to completion of the manual review and
+test plan in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md), including
+review of third-party terms and documented residual risks.
 
 ## Network safeguards
 

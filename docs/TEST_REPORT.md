@@ -43,7 +43,7 @@
 - Settings persistence after restart, restore defaults, English/German UI, all lookup methods disabled.
 - Active HTTP transfer cancellation, plugin disable mid-request, timeout and server cooldown (prefer controlled/offline simulation over deliberate requests to trigger server limits).
 - Actual JPC placeholder artwork and visual verification of cover suitability.
-- Confirm human review and personal testing before registry submission. Clarify JPC usage terms.
+- Confirm human review and personal testing before registry submission. Review current third-party terms and host-specific crawler rules as described in [THIRD_PARTY_USAGE.md](THIRD_PARTY_USAGE.md).
 
 ## Changes after this baseline
 
@@ -89,4 +89,4 @@ Do not assume the earlier Opus IV processing omission shares this cause.
 
 No further search-ranking changes are planned for this candidate. The remaining
 manual checks listed above and the maintainer's personal review remain open.
-JPC usage permission has not been confirmed.
+The maintainer has elected not to request express JPC permission. No such permission has been obtained; see [third-party usage notes](THIRD_PARTY_USAGE.md).

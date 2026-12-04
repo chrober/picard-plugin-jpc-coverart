@@ -2,13 +2,13 @@ uuid = "b70eea57-a3c9-4181-ad18-951d88c2ea3b"
 name = "JPC Cover Art"
 description = "Find front cover art on jpc.de using barcodes, JPC product links or artist and album searches."
 long_description = """
-Adds JPC to Picard's cover art providers. Intended as a fallback for releases without suitable artwork from other providers.
+Adds JPC to Picard's cover art providers. An independent, non-commercial open-source project intended for cover artwork in personal music collections, as a fallback when other providers do not supply suitable artwork.
 
 - Look up a cover by EAN/UPC, a JPC product URL linked in MusicBrainz, or artist and album title.
 - Configure matching strictness, requested image width (600, 1200 or 2400 pixels), and optional square-only filtering.
 - Automatically try smaller image variants if necessary.
 
-Configure under **Options > Cover Art > JPC**. Internet access is required; no JPC account or API key is needed. Depending on the enabled methods, release barcodes, product identifiers or artist and album names are sent to JPC. The plugin does not upload artwork or edit MusicBrainz. JPC is an independent third-party service; availability and usage rights are not guaranteed. See the README for limitations.
+Configure under **Options > Cover Art > JPC**. Internet access is required; no JPC account or API key is needed. Depending on the enabled methods, release barcodes, product identifiers or artist and album names are sent to JPC. The plugin does not redistribute artwork, build a separate product database, upload to the Cover Art Archive, or edit MusicBrainz. It is not affiliated with or endorsed by JPC. No express JPC permission has been obtained; users must comply with applicable copyright law and third-party terms. Not intended for commercial data extraction, systematic harvesting or artwork redistribution. The software license grants no rights to third-party content. See the README for limitations.
 """
 api = ["3.0"]
 interfaces = ["qt-gui"]
@@ -26,11 +26,11 @@ de = "Findet Frontcover auf jpc.de anhand von Barcodes, JPC-Produktlinks oder de
 
 [long_description_i18n]
 de = """
-Ergänzt Picards Cover-Art-Provider um JPC. Gedacht als Alternative, wenn andere Provider kein geeignetes Cover liefern.
+Ergänzt Picards Cover-Art-Provider um JPC. Ein unabhängiges, nichtkommerzielles Open-Source-Projekt für Coverbilder in privaten Musiksammlungen, gedacht als Alternative, wenn andere Provider kein geeignetes Cover liefern.
 
 - Suche anhand von EAN/UPC, einer in MusicBrainz verknüpften JPC-Produktseite oder Interpret und Albumtitel.
 - Einstellbare Abgleichsgenauigkeit, Bildbreite (600, 1200 oder 2400 Pixel) und optional nur quadratische Bilder.
 - Bei Bedarf werden kleinere Bildvarianten versucht.
 
-Die Konfiguration befindet sich unter **Optionen > Cover Art > JPC**. Internetzugang ist erforderlich, aber kein JPC-Konto oder API-Schlüssel. Je nach Suchmethode werden Barcodes, Produktkennungen oder Interpret und Albumtitel an JPC übertragen. Das Plugin lädt keine Cover hoch und ändert keine MusicBrainz-Daten. JPC ist ein unabhängiger Drittanbieter; Verfügbarkeit und Nutzungsrechte sind nicht garantiert. Weitere Einschränkungen stehen in der README.
+Die Konfiguration befindet sich unter **Optionen > Cover Art > JPC**. Internetzugang ist erforderlich, aber kein JPC-Konto oder API-Schlüssel. Je nach Suchmethode werden Barcodes, Produktkennungen oder Interpret und Albumtitel an JPC übertragen. Das Plugin verbreitet keine Coverbilder weiter, baut keine eigene Produktdatenbank auf, lädt keine Bilder ins Cover Art Archive hoch und ändert keine MusicBrainz-Daten. Es besteht keine Verbindung zu JPC und keine Unterstützung durch JPC. Eine ausdrückliche Genehmigung von JPC wurde nicht eingeholt; die geltenden Urheberrechtsbestimmungen und Nutzungsbedingungen Dritter sind zu beachten. Nicht für kommerzielle Datenextraktion, systematisches Sammeln von Daten oder die Weiterverbreitung von Coverbildern vorgesehen. Die Softwarelizenz gewährt keine Rechte an Inhalten Dritter. Weitere Einschränkungen stehen in der README.
 """

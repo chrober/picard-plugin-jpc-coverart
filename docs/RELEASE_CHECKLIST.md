@@ -19,7 +19,8 @@ Do not interpret the AI-assisted source review as the maintainer's personal revi
 
 - [ ] Personally review all AI-assisted code, including asynchronous request lifecycle and error paths.
 - [ ] Complete the remaining manual tests and record the actual Picard version and tested commit.
-- [ ] Confirm JPC permits the intended automated requests and local cover use; document any conditions or limits.
+- [x] Document the intended personal-collection use, lack of express JPC permission, existing safeguards and residual third-party rights risks in the [usage notes](THIRD_PARTY_USAGE.md), README and manifest.
+- [ ] Before stable release, review the then-current public terms and host-specific robots.txt rules (including the image host); record any conflicts and address them. The maintainer has elected not to request express permission. This is not a finding of legal authorization.
 - [ ] Verify actual JPC search results and product JSON-LD (including no-result and malformed responses).
 - [ ] Verify missing images and placeholder responses.
 - [ ] Audit HTTP errors, timeouts, cancellation, album removal, reload of an in-progress album, plugin disable and request volume.

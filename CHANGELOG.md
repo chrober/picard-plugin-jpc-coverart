@@ -40,8 +40,10 @@ not yet a stable release or registry submission.
   retest succeeded. Root cause is unknown. See the [test report](docs/TEST_REPORT.md).
 - No official JPC API or permission for public artwork redistribution is assumed.
   No artwork uploads or MusicBrainz edits are performed.
-- Maintainer review, JPC usage clarification and stable-release acceptance are
-  required before submitting to the Picard plugin registry.
+- Maintainer review, review of current third-party terms and crawler rules, and
+  stable-release acceptance are required before registry submission. Intended
+  use and residual legal uncertainty are documented; no express JPC permission
+  has been obtained or is assumed.
 
 See [README](README.md) for installation, configuration, privacy and limitations,
 and [release checklist](docs/RELEASE_CHECKLIST.md) for the remaining gates.
