@@ -106,7 +106,7 @@ class Tests(unittest.TestCase):
         self.assertFalse(image.support_types)
 
     def test_upc_padding(self):
-        self.assertEqual(plugin.cover_urls("710347134121"), plugin.cover_url("0710347134121"))
+        self.assertEqual(plugin.cover_urls("710347134121"), plugin.cover_urls("0710347134121"))
 
     def test_invalid_missing(self):
         for barcode in (None, "", "0000000000000", "0710347134122", "abc", "12345678", 710347134121):
@@ -169,7 +169,7 @@ class Tests(unittest.TestCase):
     def test_invalid_width_uses_default(self):
         for width in (0, 999, "600", True, [], None):
             with self.subTest(width=width):
-                self.assertIn("/w2400/", plugin.cover_url("0710347134121", width))
+                self.assertIn("/w2400/", plugin.cover_urls("0710347134121", width)[0])
 
     def test_options_load_and_save(self):
         page = plugin.JPCOptions()
