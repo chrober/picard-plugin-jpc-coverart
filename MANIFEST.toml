@@ -1,13 +1,36 @@
 uuid = "b70eea57-a3c9-4181-ad18-951d88c2ea3b"
 name = "JPC Cover Art"
-description = "Find front cover art on jpc.de using barcode, JPC links, or artist and album search."
+description = "Find front cover art on jpc.de using barcodes, JPC product links or artist and album searches."
 long_description = """
-Adds JPC as a cover art provider for MusicBrainz Picard 3. Configurable barcode, JPC URL relationship and artist/album lookups, conservative edition matching and descending image widths (2400, 1200, 600 px) and optional square-only cover filtering. Does not upload images or modify MusicBrainz data.
+Adds JPC to Picard's cover art providers. Intended as a fallback for releases without suitable artwork from other providers.
+
+- Look up a cover by EAN/UPC, a JPC product URL linked in MusicBrainz, or artist and album title.
+- Configure matching strictness, requested image width (600, 1200 or 2400 pixels), and optional square-only filtering.
+- Automatically try smaller image variants if necessary.
+
+Configure under **Options > Cover Art > JPC**. Internet access is required; no JPC account or API key is needed. Depending on the enabled methods, release barcodes, product identifiers or artist and album names are sent to JPC. The plugin does not upload artwork or edit MusicBrainz. JPC is an independent third-party service; availability and usage rights are not guaranteed. See the README for limitations.
 """
 api = ["3.0"]
 interfaces = ["qt-gui"]
 categories = ["coverart"]
+authors = ["chrober"]
+maintainers = ["chrober"]
 license = "GPL-2.0-or-later"
+license_url = "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
 source_locale = "en"
 homepage = "https://github.com/chrober/picard-plugin-jpc-coverart"
 report_bugs_to = "https://github.com/chrober/picard-plugin-jpc-coverart/issues"
+
+[description_i18n]
+de = "Findet Frontcover auf jpc.de anhand von Barcodes, JPC-Produktlinks oder der Suche nach Interpret und Album."
+
+[long_description_i18n]
+de = """
+Ergänzt Picards Cover-Art-Provider um JPC. Gedacht als Alternative, wenn andere Provider kein geeignetes Cover liefern.
+
+- Suche anhand von EAN/UPC, einer in MusicBrainz verknüpften JPC-Produktseite oder Interpret und Albumtitel.
+- Einstellbare Abgleichsgenauigkeit, Bildbreite (600, 1200 oder 2400 Pixel) und optional nur quadratische Bilder.
+- Bei Bedarf werden kleinere Bildvarianten versucht.
+
+Die Konfiguration befindet sich unter **Optionen > Cover Art > JPC**. Internetzugang ist erforderlich, aber kein JPC-Konto oder API-Schlüssel. Je nach Suchmethode werden Barcodes, Produktkennungen oder Interpret und Albumtitel an JPC übertragen. Das Plugin lädt keine Cover hoch und ändert keine MusicBrainz-Daten. JPC ist ein unabhängiger Drittanbieter; Verfügbarkeit und Nutzungsrechte sind nicht garantiert. Weitere Einschränkungen stehen in der README.
+"""

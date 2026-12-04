@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Early test version (0.2.1). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Development version (0.2.2). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -63,6 +63,27 @@ matching artist/title. No automatic MusicBrainz edits are made.
   a mock API matching Picard's configuration access (including the absence of dict.get()). The original 600-pixel provider has been manually verified in Picard;
   the alternative lookup workflow and actual search URL/HTML need manual integration testing. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
+## Privacy and third-party service
+
+This is an independent community project, not affiliated with or endorsed by JPC or MusicBrainz.
+When enabled, the provider sends HTTP requests directly to JPC using Picard's web service:
+
+- Barcode lookup: the release EAN/UPC is included in the image URL.
+- JPC relationship lookup: the linked product URL, including its product identifier.
+- Artist and album search: the album artist and title are included in the search URL; up to six product pages are inspected.
+- Image requests may include the barcode found on a product page.
+
+JPC receives normal HTTP connection information, including the client's IP address. No account,
+API key, audio files, file paths or complete tag sets are sent by this plugin. There is no plugin
+telemetry or separate intermediary service. The HTML cache is in memory only, limited to 48
+responses, and cleared when the plugin is enabled. Picard's own networking and caching settings
+also apply. Any lookup method can be disabled independently.
+
+See [JPC's legal and privacy information](https://www.jpc.de/jpcng/home/static/-/page/rechtliches.html).
+The plugin's GPL license covers code, not downloaded artwork. Do not redistribute artwork without
+appropriate rights. Public registry submission is pending clarification of JPC's terms and
+completion of the manual review and test plan in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
 ## Picard compatibility
 
 Picard 3.0.5 reconstructs metadata for preloaded images without `format_info`.
@@ -75,6 +96,8 @@ The workaround is inactive when Picard already supplies format information.
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+The CI workflow also validates the manifest with the official registry CLI, and checks locale files.
 
 API documentation: https://github.com/metabrainz/picard/tree/master/docs/PLUGINSV3
 

@@ -4,8 +4,6 @@ from PyQt6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QVBoxLayo
 from picard.plugin3.api import ProviderOptions
 
 from .barcode import IMAGE_WIDTHS, WIDTH_OPTION, normalize_width
-
-
 from .lookup import DEFAULTS, MODES
 
 
@@ -22,35 +20,34 @@ class JPCOptions(ProviderOptions):
             self.image_width.addItem(f"{width} px", width)
 
         form = QFormLayout()
-        form.addRow("Requested image width:", self.image_width)
+        form.addRow(self.api.tr("options.width", "Requested image width:"), self.image_width)
         hint = QLabel(
-            "If a download fails, the next smaller size is tried. Actual image dimensions depend on the artwork available from JPC. "
-            "Picard's cover art processing settings still apply.",
+            self.api.tr("options.width_hint", "If a download fails, the next smaller size is tried. Actual image dimensions depend on the artwork available from JPC. Picard's cover art processing settings still apply."),
             self,
         )
         hint.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(hint)
-        self.square_only = QCheckBox("Only accept square cover images", self)
-        self.square_only.setToolTip("Require equal image width and height. Non-square JPC images are skipped, not cropped or stretched.")
+        self.square_only = QCheckBox(self.api.tr("options.square", "Only accept square cover images"), self)
+        self.square_only.setToolTip(self.api.tr("options.square_hint", "Require equal image width and height. Non-square JPC images are skipped, not cropped or stretched."))
         layout.addWidget(self.square_only)
-        layout.addWidget(QLabel("Lookup methods (in order):", self))
-        for key, label in (("barcode_lookup", "Barcode lookup"),
-                           ("url_lookup", "JPC URL relationship lookup"),
-                           ("search_lookup", "Artist and album search")):
+        layout.addWidget(QLabel(self.api.tr("options.methods", "Lookup methods (in order):"), self))
+        for key, label in (("barcode_lookup", self.api.tr("options.barcode", "Barcode lookup")),
+                           ("url_lookup", self.api.tr("options.url", "JPC URL relationship lookup")),
+                           ("search_lookup", self.api.tr("options.search", "Artist and album search"))):
             checkbox = QCheckBox(label, self)
             setattr(self, key, checkbox)
             layout.addWidget(checkbox)
         self.matching = QComboBox(self)
-        for mode, label in zip(MODES, ("Strict release matching", "Relaxed release matching",
-                                      "Release group matching")):
+        for mode, label in zip(MODES, (self.api.tr("options.strict", "Strict release matching"), self.api.tr("options.relaxed", "Relaxed release matching"),
+                                      self.api.tr("options.group", "Release group matching"))):
             self.matching.addItem(label, mode)
         match_form = QFormLayout()
-        match_form.addRow("Search matching:", self.matching)
+        match_form.addRow(self.api.tr("options.matching", "Search matching:"), self.matching)
         layout.addLayout(match_form)
         self.search_lookup.toggled.connect(self.matching.setEnabled)
-        match_hint = QLabel("Strict requires edition evidence; relaxed allows some metadata differences; release group may use another edition.", self)
+        match_hint = QLabel(self.api.tr("options.match_hint", "Strict requires edition evidence; relaxed allows some metadata differences; release group may use another edition."), self)
         match_hint.setWordWrap(True)
         layout.addWidget(match_hint)
         layout.addStretch()

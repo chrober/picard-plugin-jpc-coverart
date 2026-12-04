@@ -148,6 +148,8 @@ plugin = importlib.util.module_from_spec(spec)
 with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, "picard.util.imageinfo": imageinfo, spec.name: plugin}):
     spec.loader.exec_module(plugin)
 
+plugin.JPCOptions.api = types.SimpleNamespace(tr=lambda key, text, **kwargs: text.format(**kwargs))
+
 
 class Tests(unittest.TestCase):
     def provider(self, barcode=None, found=False, width=None):
