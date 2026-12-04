@@ -171,6 +171,7 @@ class JPCProvider(CoverArtProvider):
         if not self._can_continue():
             return
         if cache and url in _CACHE:
+            self.api.logger.debug("JPC HTML cache hit: %s", url)
             _CACHE.move_to_end(url)
             try:
                 callback(_CACHE[url])
@@ -271,6 +272,7 @@ class JPCProvider(CoverArtProvider):
             settle(cancel=True, abort=True)
 
     def _try_images(self, urls, otherwise):
+        urls = tuple(urls)
         pending = iter(urls)
 
         def advance():
@@ -310,10 +312,14 @@ class JPCProvider(CoverArtProvider):
                                 image.width,
                                 image.height,
                             )
-                        else:
-                            self.queue_put(image)
-                            self._finish()
+                            # Width variants share the same source artwork. Do not
+                            # download the remaining sizes or retry via another method.
+                            self._seen.update(urls)
+                            otherwise()
                             return
+                        self.queue_put(image)
+                        self._finish()
+                        return
                 advance()
 
             self._request(url, received)
@@ -339,6 +345,11 @@ class JPCProvider(CoverArtProvider):
                     cover_urls(product["barcode"], self.width), self._next_relation
                 )
             else:
+                self.api.logger.debug(
+                    "JPC relationship rejected: %s (%s)",
+                    url,
+                    "barcode conflict" if product else "no usable product metadata",
+                )
                 self._next_relation()
 
         self._request(url, received, cache=True)
@@ -351,7 +362,13 @@ class JPCProvider(CoverArtProvider):
         self.api.logger.debug("JPC artist and album search: %s", url)
 
         def received(html):
-            self._products = iter(search_results(html) if html else [])
+            products = (
+                search_results(html, self._wanted["artist"], self._wanted["title"])
+                if html
+                else []
+            )
+            self.api.logger.debug("JPC search selected %s product links", len(products))
+            self._products = iter(products)
             self._candidates = []
             self._next_product()
 
@@ -360,7 +377,9 @@ class JPCProvider(CoverArtProvider):
     def _next_product(self):
         url = next(self._products, None)
         if not url:
-            candidate = choose_candidate(self._wanted, self._candidates, self._mode)
+            candidate = choose_candidate(
+                self._wanted, self._candidates, self._mode, debug=self.api.logger.debug
+            )
             self.api.logger.debug(
                 "JPC %s matching result: %s",
                 self._mode,
@@ -378,6 +397,8 @@ class JPCProvider(CoverArtProvider):
             candidate = parse_product(html, url) if html else None
             if candidate:
                 self._candidates.append(candidate)
+            else:
+                self.api.logger.debug("JPC product has no usable metadata: %s", url)
             self._next_product()
 
         self._request(url, received, cache=True)

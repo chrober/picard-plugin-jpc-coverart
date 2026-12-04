@@ -627,7 +627,7 @@ class LookupTests(unittest.TestCase):
         self.assertFalse(reopened.matching.enabled)
         self.assertEqual(reopened.matching.currentData(), "group")
 
-    def test_square_only_rejects_rectangle_and_tries_next_size(self):
+    def test_square_only_rejects_rectangle_without_trying_smaller_sizes(self):
         urls = plugin.cover_urls("0710347134121")
         provider, requests = self.async_provider(
             barcode="0710347134121",
@@ -635,8 +635,9 @@ class LookupTests(unittest.TestCase):
             square_only=True,
             responses={urls[0]: b"rectangle" * 200, urls[1]: b"x" * 1500},
         )
-        self.assertEqual(requests, urls[:2])
-        self.assertEqual([image.url for image in provider.queued], [urls[1]])
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        self.assertEqual(requests, [urls[0], query])
+        self.assertEqual(provider.queued, [])
 
     def test_rectangles_allowed_by_default(self):
         url = plugin.cover_urls("0710347134121")[0]
@@ -655,7 +656,7 @@ class LookupTests(unittest.TestCase):
             square_only=True,
             responses={url: b"rectangle" * 200 for url in urls},
         )
-        self.assertEqual(requests, urls + [query])
+        self.assertEqual(requests, [urls[0], query])
         self.assertEqual(provider.queued, [])
 
     def test_square_only_relationship_lookup(self):
@@ -669,8 +670,8 @@ class LookupTests(unittest.TestCase):
                 urls[1]: b"x" * 1500,
             },
         )
-        self.assertEqual(requests, [PRODUCT_URL] + urls[:2])
-        self.assertEqual(provider.queued[0].url, urls[1])
+        self.assertEqual(requests, [PRODUCT_URL, urls[0]])
+        self.assertEqual(provider.queued, [])
 
     def test_square_only_search_lookup(self):
         urls = plugin.cover_urls("0710347134121")
@@ -685,8 +686,74 @@ class LookupTests(unittest.TestCase):
                 urls[1]: b"x" * 1500,
             },
         )
-        self.assertEqual(requests, [query, PRODUCT_URL] + urls[:2])
+        self.assertEqual(requests, [query, PRODUCT_URL, urls[0]])
+        self.assertEqual(provider.queued, [])
+
+    def test_square_rejection_not_retried_by_other_methods(self):
+        urls = plugin.cover_urls("0710347134121")
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        provider, requests = self.async_provider(
+            barcode="0710347134121",
+            relationship=True,
+            search=True,
+            square_only=True,
+            responses={
+                urls[0]: b"rectangle" * 200,
+                urls[1]: b"x" * 1500,
+                PRODUCT_URL: product_html().encode(),
+                query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
+            },
+        )
+        self.assertEqual(requests, [urls[0], PRODUCT_URL, query])
+        self.assertEqual(provider.queued, [])
+
+    def test_square_filter_still_falls_back_on_missing_image(self):
+        urls = plugin.cover_urls("0710347134121")
+        provider, requests = self.async_provider(
+            barcode="0710347134121",
+            square_only=True,
+            responses={urls[1]: b"x" * 1500},
+        )
+        self.assertEqual(requests, urls[:2])
         self.assertEqual(provider.queued[0].url, urls[1])
+
+    def test_likely_product_links_prioritized_before_limit(self):
+        unrelated = [
+            f"https://www.jpc.de/poprock/detail/-/art/other-record/hnum/{i}"
+            for i in range(1, 8)
+        ]
+        html = "".join(
+            f'<a href="{url}">Product</a>' for url in unrelated + [PRODUCT_URL]
+        )
+        self.assertEqual(
+            plugin.search_results(
+                html, "Strange Kind Of Women", "Made In Germany I: Live"
+            ),
+            [PRODUCT_URL] + unrelated[:5],
+        )
+        self.assertEqual(plugin.search_results(html, "Unknown", "Title"), unrelated[:6])
+
+    def test_matching_diagnostics_and_mode_differences(self):
+        candidate = plugin.parse_product(product_html(), PRODUCT_URL)
+        logs = []
+
+        def debug(*args):
+            logs.append(args[0] % args[1:])
+
+        wanted = dict(self.wanted(), year="2025")
+        self.assertIsNone(plugin.choose_candidate(wanted, [candidate], "strict", debug))
+        self.assertIn("edition conflicts: year", logs[-1])
+        self.assertEqual(
+            plugin.choose_candidate(wanted, [candidate], "relaxed", debug), candidate
+        )
+        self.assertIn("year=conflict", logs[-1])
+        digital = dict(self.wanted(), format="digital")
+        self.assertIsNone(plugin.choose_candidate(digital, [candidate], "strict", debug))
+        self.assertIn("media format conflict", logs[-1])
+        self.assertEqual(
+            plugin.choose_candidate(digital, [candidate], "group", debug), candidate
+        )
+        self.assertIn("artist and title match", logs[-1])
 
     def test_search_url_uses_jpc_path(self):
         self.assertEqual(

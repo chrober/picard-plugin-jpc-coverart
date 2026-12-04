@@ -1,3 +1,4 @@
+"JPC" = "JPC"
 "options.width" = "Requested image width:"
 "options.width_hint" = "If a download fails, the next smaller size is tried. Actual image dimensions depend on the artwork available from JPC. Picard's cover art processing settings still apply."
 "options.square" = "Only accept square cover images"

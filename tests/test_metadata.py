@@ -22,7 +22,8 @@ class MetadataTests(unittest.TestCase):
 
     def test_locale_keys_and_source_text(self):
         tree = ast.parse((ROOT / "options.py").read_text(encoding="utf-8"))
-        expected = {}
+        # Picard also translates the provider title using its literal TITLE as key.
+        expected = {"JPC": "JPC"}
         for node in ast.walk(tree):
             if (
                 isinstance(node, ast.Call)

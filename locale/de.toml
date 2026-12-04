@@ -1,3 +1,4 @@
+"JPC" = "JPC"
 "options.width" = "Angeforderte Bildbreite:"
 "options.width_hint" = "Schlägt ein Download fehl, wird die nächstkleinere Größe versucht. Die tatsächlichen Bildabmessungen hängen vom bei JPC verfügbaren Cover ab. Picards Einstellungen zur Cover-Verarbeitung gelten weiterhin."
 "options.square" = "Nur quadratische Coverbilder akzeptieren"

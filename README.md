@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Development version (0.2.4). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Development version (0.2.5). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -32,14 +32,20 @@ Picard's separate cover art processing settings still apply.
 
 **Only accept square cover images** (off by default) requires equal original
 width and height for JPC images. Rectangular covers are skipped, never cropped,
-padded or stretched by the plugin. The next size or enabled lookup method is
-tried where applicable; other providers are unaffected.
+padded or stretched by the plugin. Once a valid rectangular image is found,
+the remaining sizes of that barcode are skipped, including in later lookup
+methods. This assumes JPC scales a common source image, as observed in manual
+tests. Failed downloads and invalid images still trigger the size fallback.
+Other providers are unaffected.
 
 ### Lookup methods
 Enable or disable barcode, JPC product URL relationship, and artist/album search independently.
 Methods run in that order. The first valid downloaded image is queued for Picard processing.
-Search reads at most six product pages, checks structured product metadata, and caches up
-to 48 successful HTML responses in memory. Strict mode (default) requires matching artist,
+Search reads at most six product pages, prioritizing URLs whose slugs contain the
+artist and album words when more links are available. Slugs are only a ranking hint;
+actual structured product metadata determines the match. The plugin caches up
+to 48 successful HTML responses in memory. Debug logs explain matching decisions,
+cache hits and ambiguous results. Strict mode (default) requires matching artist,
 title, format and catalogue number or matching track order plus year/label evidence;
 known contradictory edition fields and tied distinct barcodes are rejected. Relaxed mode
 requires matching artist/title and rejects known barcode or format conflicts, then ranks
@@ -61,7 +67,9 @@ matching artist/title. No automatic MusicBrainz edits are made.
   the exact cover. Inspect the returned image before saving.
 - The provider API was checked against Picard 3.0.5 source; offline tests use
   a mock API matching Picard's configuration access (including the absence of dict.get()). The original 600-pixel provider has been manually verified in Picard;
-  the alternative lookup workflow and actual search URL/HTML need manual integration testing. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
+  all three lookup methods have since been verified with real JPC responses in Picard.
+  See [the manual test report](docs/TEST_REPORT.md) for verified scenarios and outstanding tests.
+  A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
 ## Privacy and third-party service
 

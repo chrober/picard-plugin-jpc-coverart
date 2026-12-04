@@ -4,7 +4,7 @@ from html.parser import HTMLParser
 import json
 import re
 import unicodedata
-from urllib.parse import quote_plus, urljoin, urlsplit
+from urllib.parse import quote_plus, unquote, urljoin, urlsplit
 
 from .barcode import normalize_barcode
 
@@ -51,14 +51,14 @@ def product_url(value):
     return BASE + parts.path.rstrip("/")
 
 
-def unique_products(urls):
+def unique_products(urls, limit=MAX_PRODUCTS):
     """Deduplicate by JPC product number, not by the human-readable URL slug."""
     result = {}
     for url in urls:
         if url:
             sku = url.rsplit("/", 1)[-1]
             result.setdefault(sku, url)
-            if len(result) >= MAX_PRODUCTS:
+            if limit is not None and len(result) >= limit:
                 break
     return list(result.values())
 
@@ -111,8 +111,25 @@ class Page(HTMLParser):
             self._json = None
 
 
-def search_results(html):
-    return unique_products(Page(html).links)
+def search_results(html, artist="", title=""):
+    """Prioritize likely products before applying the request budget.
+
+    URL slugs are only hints: never use them to accept or reject an edition.
+    If too few links match, retain other links in their original order.
+    """
+    products = unique_products(Page(html).links, limit=None)
+    artist_words = set(normalized(artist).split())
+    title_words = set(normalized(title).split())
+    if len(products) <= MAX_PRODUCTS or not artist_words or not title_words:
+        return products[:MAX_PRODUCTS]
+
+    def likely(url):
+        slug = url.rsplit("/hnum/", 1)[0].rsplit("/", 1)[-1]
+        words = set(normalized(unquote(slug)).split())
+        return artist_words <= words and title_words <= words
+
+    # Python's stable sort preserves page order among equally ranked links.
+    return sorted(products, key=likely, reverse=True)[:MAX_PRODUCTS]
 
 
 def field(text, label):
@@ -259,22 +276,29 @@ def release_facts(metadata, release):
     )
 
 
-def match_score(wanted, candidate, mode):
-    if not all(
-        normalized(wanted.get(k))
-        and normalized(wanted[k]) == normalized(candidate.get(k))
-        for k in ("artist", "title")
-    ):
-        return None
+def match_score(wanted, candidate, mode, debug=None):
+    def report(reason):
+        if debug:
+            debug("JPC %s candidate %s: %s", mode, candidate.get("url"), reason)
+
+    for key in ("artist", "title"):
+        if not normalized(wanted.get(key)) or normalized(wanted[key]) != normalized(
+            candidate.get(key)
+        ):
+            report(f"rejected: {key} mismatch or missing")
+            return None
     if mode == "group":
+        report("eligible: artist and title match")
         return 0
     if wanted.get("barcode") and candidate.get("barcode") != wanted["barcode"]:
+        report("rejected: barcode conflict")
         return None
     if (
         wanted.get("format")
         and candidate.get("format")
         and wanted["format"] != candidate["format"]
     ):
+        report("rejected: media format conflict")
         return None
     comparisons = {}
     for key in ("format", "discs", "track_count", "year", "label", "catno"):
@@ -287,8 +311,14 @@ def match_score(wanted, candidate, mode):
         ]
     if mode == "strict":
         if wanted.get("format") == "mixed" or candidate.get("format") == "mixed":
+            report("rejected: mixed media format")
             return None
-        if not comparisons.get("format") or False in comparisons.values():
+        conflicts = [key for key, same in comparisons.items() if not same]
+        if conflicts:
+            report("rejected: edition conflicts: " + ", ".join(conflicts))
+            return None
+        if not comparisons.get("format"):
+            report("rejected: missing matching media format")
             return None
         # Exact track sequence plus a further edition signal, or catalogue number.
         if not (
@@ -298,8 +328,9 @@ def match_score(wanted, candidate, mode):
                 and any(comparisons.get(k) for k in ("year", "label"))
             )
         ):
+            report("rejected: insufficient edition evidence")
             return None
-    return sum(
+    score = sum(
         weight if comparisons.get(k) else -weight if k in comparisons else 0
         for k, weight in (
             ("format", 4),
@@ -311,18 +342,30 @@ def match_score(wanted, candidate, mode):
             ("catno", 6),
         )
     )
+    evidence = ", ".join(
+        f"{key}={'match' if same else 'conflict'}" for key, same in comparisons.items()
+    )
+    report(f"eligible: score={score}; {evidence or 'no comparable edition fields'}")
+    return score
 
 
-def choose_candidate(wanted, candidates, mode):
+def choose_candidate(wanted, candidates, mode, debug=None):
     scored = [
         (score, candidate)
         for candidate in candidates
-        if (score := match_score(wanted, candidate, mode)) is not None
+        if (score := match_score(wanted, candidate, mode, debug=debug)) is not None
     ]
     if not scored:
         return None
     best = max(score for score, _ in scored)
     winners = {c["barcode"]: c for score, c in scored if score == best}
     if mode != "group" and len(winners) != 1:
+        if debug:
+            debug(
+                "JPC %s matching ambiguous: %s distinct barcodes at score %s",
+                mode,
+                len(winners),
+                best,
+            )
         return None
     return next(iter(winners.values()))

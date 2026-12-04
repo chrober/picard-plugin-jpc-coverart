@@ -15,6 +15,7 @@ Target: a stable, personally reviewed Picard 3 plugin, registered as a community
 ## Manual acceptance matrix
 
 Record Picard version, OS, commit, test release/MBID, expected and actual result.
+See [TEST_REPORT.md](TEST_REPORT.md) for the initial live test results. Re-test changed behavior on the current development version.
 
 | Case | Expected |
 | --- | --- |
