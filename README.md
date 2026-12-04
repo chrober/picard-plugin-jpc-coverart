@@ -1,0 +1,51 @@
+# JPC Cover Art for MusicBrainz Picard 3
+
+Early test version (0.1.0). A standalone cover art provider using an exact
+release barcode, with no external Python dependencies or API keys.
+
+## Installation
+
+In Picard 3, open Options > Plugins and use Install Plugin to install
+from the repository URL:
+
+```text
+https://github.com/chrober/picard-plugin-jpc-coverart
+```
+
+Enable the plugin, then enable **JPC** in Options > Cover Art > Cover Art
+Providers. Place it after the Cover Art Archive release provider and before
+the release-group fallback if you prefer edition-specific artwork.
+Reload a release with a valid barcode and no cover returned by earlier providers.
+
+Example: Strange Kind Of Women – Made In Germany I: Live, EAN 0710347134121.
+The observed JPC URL is:
+https://media1.jpc.de/image/w600/front/0/0710347134121.jpg
+
+## Scope and limitations
+
+- EAN-13 and UPC-A only, with GTIN check digit validation.
+- Front cover only; uses the observed JPC image URL pattern with width 600.
+- Requests one candidate URL using Picard's standard cover art queue. It does
+  not query by artist or title, and skips releases without supported barcodes.
+- No MusicBrainz edits, no Cover Art Archive uploads. Picard handles storage
+  and embedding using the user's own cover art settings.
+- No official JPC API or license for public redistribution is assumed.
+  JPC image availability and use remain subject to the applicable rights and
+  terms. Do not use this prototype for bulk downloads or redistribution.
+- Direct barcode URL lookup is not an official documented JPC API. Missing
+  images, placeholder responses and higher-resolution URL variants still need
+  live verification. A valid barcode alone does not establish that JPC has
+  the exact cover. Inspect the returned image before saving.
+- The provider API was checked against Picard 3.0.5 source; offline tests use
+  a mock API. Installation and actual network downloads in Picard are not
+  yet verified.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+API documentation: https://github.com/metabrainz/picard/tree/master/docs/PLUGINSV3
+
+License: GPL-2.0-or-later.
