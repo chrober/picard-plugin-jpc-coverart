@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Early test version (0.1.3). A standalone cover art provider using an exact
+Early test version (0.1.4). A standalone cover art provider using an exact
 release barcode, with no external Python dependencies or API keys.
 
 ## Installation
@@ -46,7 +46,7 @@ Picard's separate cover art processing settings still apply.
   images and placeholder responses still need live verification. A valid barcode alone does not establish that JPC has
   the exact cover. Inspect the returned image before saving.
 - The provider API was checked against Picard 3.0.5 source; offline tests use
-  a mock API. The original 600-pixel provider has been manually verified in Picard;
+  a mock API matching Picard's configuration access (including the absence of dict.get()). The original 600-pixel provider has been manually verified in Picard;
   the configurable width, native options page and fallback still need a manual integration test. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
 ## Tests

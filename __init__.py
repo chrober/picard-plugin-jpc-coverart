@@ -23,7 +23,7 @@ class JPCProvider(CoverArtProvider):
         return super().enabled() and bool(normalize_barcode(self.metadata.get("barcode")))
 
     def queue_images(self):
-        width = self.api.plugin_config.get(WIDTH_OPTION, DEFAULT_IMAGE_WIDTH)
+        width = self.api.plugin_config[WIDTH_OPTION]
         if not self.coverart.front_image_found:
             for url in cover_urls(self.metadata.get("barcode"), width):
                 self.queue_put(JPCCoverArtImage(url=url, types=["front"], is_front=True))

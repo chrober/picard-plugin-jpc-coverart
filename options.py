@@ -3,7 +3,7 @@
 from PyQt6.QtWidgets import QComboBox, QFormLayout, QLabel, QVBoxLayout
 from picard.plugin3.api import ProviderOptions
 
-from .barcode import DEFAULT_IMAGE_WIDTH, IMAGE_WIDTHS, WIDTH_OPTION, normalize_width
+from .barcode import IMAGE_WIDTHS, WIDTH_OPTION, normalize_width
 
 
 class JPCOptions(ProviderOptions):
@@ -31,7 +31,7 @@ class JPCOptions(ProviderOptions):
         layout.addStretch()
 
     def load(self):
-        width = normalize_width(self.api.plugin_config.get(WIDTH_OPTION, DEFAULT_IMAGE_WIDTH))
+        width = normalize_width(self.api.plugin_config[WIDTH_OPTION])
         self.image_width.setCurrentIndex(self.image_width.findData(width))
 
     def save(self):

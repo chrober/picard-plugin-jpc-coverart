@@ -10,9 +10,23 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class PluginConfig(dict):
+class PluginConfig:
+    """Match Picard's ConfigSection mapping API, which has no dict.get()."""
+
+    def __init__(self):
+        self._defaults = {}
+        self._values = {}
+
     def register_option(self, key, default):
-        self.setdefault(key, default)
+        self._defaults[key] = default
+
+    def __getitem__(self, key):
+        if key not in self._defaults:
+            return None
+        return self._values.get(key, self._defaults[key])
+
+    def __setitem__(self, key, value):
+        self._values[key] = value
 
 
 class ProviderOptions:
@@ -89,6 +103,7 @@ class Tests(unittest.TestCase):
         provider = plugin.JPCProvider(types.SimpleNamespace(
             metadata={"barcode": barcode}, front_image_found=found))
         config = PluginConfig()
+        config.register_option("image_width", 2400)
         if width is not None:
             config["image_width"] = width
         provider.api = types.SimpleNamespace(plugin_config=config)
@@ -132,6 +147,23 @@ class Tests(unittest.TestCase):
         self.assertEqual(plugin.JPCProvider.OPTIONS, plugin.JPCOptions)
         self.assertEqual(plugin.JPCOptions.PARENT, "cover")
 
+    def test_config_contract_and_saved_width_used_by_provider(self):
+        config = PluginConfig()
+        config.register_option("image_width", 2400)
+        self.assertFalse(hasattr(config, "get"))
+        page = plugin.JPCOptions()
+        page.api = types.SimpleNamespace(plugin_config=config)
+        page.load()
+        page.image_width.setCurrentIndex(page.image_width.findData(1200))
+        page.save()
+        provider = self.provider("0710347134121")
+        provider.api = page.api
+        provider.queue_images()
+        self.assertEqual([image.url for image in provider.queued], [
+            "https://media1.jpc.de/image/w1200/front/0/0710347134121.jpg",
+            "https://media1.jpc.de/image/w600/front/0/0710347134121.jpg",
+        ])
+
     def test_selected_widths(self):
         for width, expected in ((600, [600]), (1200, [1200, 600]), (2400, [2400, 1200, 600])):
             with self.subTest(width=width):
@@ -174,13 +206,21 @@ class Tests(unittest.TestCase):
     def test_options_load_and_save(self):
         page = plugin.JPCOptions()
         config = PluginConfig()
+        config.register_option("image_width", 2400)
         page.api = types.SimpleNamespace(plugin_config=config)
         page.load()
         self.assertEqual(page.image_width.currentData(), 2400)
         page.image_width.setCurrentIndex(page.image_width.findData(600))
         page.save()
         self.assertEqual(config["image_width"], 600)
-        config["image_width"] = 1200
+        # Reopen the options dialog: Picard constructs a new options page.
+        reopened = plugin.JPCOptions()
+        reopened.api = types.SimpleNamespace(plugin_config=config)
+        reopened.load()
+        self.assertEqual(reopened.image_width.currentData(), 600)
+        reopened.image_width.setCurrentIndex(reopened.image_width.findData(1200))
+        reopened.save()
+        self.assertEqual(config["image_width"], 1200)
         page.load()
         self.assertEqual(page.image_width.currentData(), 1200)
         config["image_width"] = "invalid"
