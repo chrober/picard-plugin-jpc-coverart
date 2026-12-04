@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Development version (0.2.2). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Development version (0.2.3). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -50,7 +50,7 @@ matching artist/title. No automatic MusicBrainz edits are made.
 
 - Direct barcode lookup supports EAN-13 and UPC-A with check digit validation.
 - Front cover only; uses the observed JPC image URL pattern with configurable requested width (2400 by default). Actual image dimensions depend on the source available from JPC and Picard's cover art settings.
-- Barcode-only lookups use Picard's native queue. Alternative methods use asynchronous downloads and queue the first valid image; if Picard subsequently filters it out, the next provider is used.
+- All lookup methods use Picard's asynchronous web service and queue the first valid image. If Picard subsequently filters it out, the next provider is used.
 - No MusicBrainz edits, no Cover Art Archive uploads. Picard handles storage
   and embedding using the user's own cover art settings.
 - No official JPC API or license for public redistribution is assumed.
@@ -70,7 +70,7 @@ When enabled, the provider sends HTTP requests directly to JPC using Picard's we
 
 - Barcode lookup: the release EAN/UPC is included in the image URL.
 - JPC relationship lookup: the linked product URL, including its product identifier.
-- Artist and album search: the album artist and title are included in the search URL; up to six product pages are inspected.
+- Artist and album search: the album artist and title are included in the search URL; up to six search-result product pages are inspected.
 - Image requests may include the barcode found on a product page.
 
 JPC receives normal HTTP connection information, including the client's IP address. No account,
@@ -83,6 +83,19 @@ See [JPC's legal and privacy information](https://www.jpc.de/jpcng/home/static/-
 The plugin's GPL license covers code, not downloaded artwork. Do not redistribute artwork without
 appropriate rights. Public registry submission is pending clarification of JPC's terms and
 completion of the manual review and test plan in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
+## Network safeguards
+
+All requests use Picard's normal network scheduler and its per-host rate control.
+A lookup submits at most 24 requests per release (excluding redirects or internal
+network retries). On HTTP 401/403 the lookup stops; HTTP 429/503 also pauses new
+JPC lookups in this Picard session for at least 60 seconds. A request still
+waiting after 120 seconds (including queue time) is canceled. Album removal and
+plugin disable cancel the current lookup; late replies are ignored.
+Response bodies larger than 2 MiB (HTML) or 20 MiB (images) are discarded after
+receipt. Images with either dimension below 100 pixels are rejected. This
+heuristic does not identify all JPC placeholder artwork; actual placeholder
+responses still need verification.
 
 ## Picard compatibility
 

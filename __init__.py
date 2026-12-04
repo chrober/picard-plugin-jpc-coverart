@@ -1,8 +1,10 @@
 """JPC Cover Art provider for the Picard 3 plugin API."""
 from collections import OrderedDict
 from itertools import count
+from time import monotonic
 
 from PyQt6.QtCore import QTimer
+from PyQt6.QtNetwork import QNetworkReply
 from picard.plugin3.api import CoverArtImage, CoverArtProvider
 from picard.util.imageinfo import IdentificationError, identify
 
@@ -13,6 +15,12 @@ from .options import JPCOptions
 
 _CACHE = OrderedDict()
 _TASKS = count()
+_ACTIVE = set()
+_COOLDOWN_UNTIL = 0.0
+MAX_REQUESTS = 24
+REQUEST_DEADLINE = 120
+MAX_HTML_BYTES = 2 * 1024 * 1024
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
 class JPCCoverArtImage(CoverArtImage):
@@ -71,66 +79,149 @@ class JPCProvider(CoverArtProvider):
     def enabled(self):
         return super().enabled() and any(self._methods())
 
+    def _album_present(self):
+        return self.album.tagger.albums.get(self.album.id) is self.album
+
     def queue_images(self):
-        if self.coverart.front_image_found:
+        if self.coverart.front_image_found or monotonic() < _COOLDOWN_UNTIL:
             return self.QueueState.FINISHED
         barcode, relations, search = self._methods()
+        if not (barcode or relations or search):
+            return self.QueueState.FINISHED
         self.width = self.api.plugin_config[WIDTH_OPTION]
         self.square_only = self._setting("square_only")
-        if not relations and not search:
-            for url in cover_urls(barcode, self.width):
-                self.queue_put(JPCCoverArtImage(url=url, types=["front"], is_front=True))
-            return self.QueueState.FINISHED
         self._seen = set()
         self._relations = iter(relations)
         self._search = search
         self._done = False
+        self._cancel_request = None
+        self._request_count = 0
         self._wanted = release_facts(self.metadata, self._release())
         self._mode = self._setting("matching")
         if self._mode not in MODES:
             self._mode = "strict"
+        _ACTIVE.add(self)
         QTimer.singleShot(0, lambda: self._try_images(cover_urls(barcode, self.width), self._next_relation))
         return self.QueueState.WAIT
 
     def _finish(self):
-        if not self._done:
-            self._done = True
-            QTimer.singleShot(0, self.next_in_queue)
+        if self._done:
+            return
+        self._done = True
+        _ACTIVE.discard(self)
+        if self._album_present():
+            QTimer.singleShot(0, self._resume)
+
+    def _resume(self):
+        if self._album_present():
+            self.next_in_queue()
+
+    def cancel(self):
+        if self._cancel_request:
+            self._cancel_request()
+        else:
+            self._finish()
+
+    def _can_continue(self):
+        if self._done:
+            return False
+        if not self._album_present() or self.coverart.front_image_found or monotonic() < _COOLDOWN_UNTIL:
+            self._finish()
+            return False
+        return True
 
     def _request(self, url, callback, cache=False):
+        if not self._can_continue():
+            return
         if cache and url in _CACHE:
             _CACHE.move_to_end(url)
-            callback(_CACHE[url])
-            return
-        task = f"jpc_lookup_{next(_TASKS)}"
-
-        def received(data, http, error):
             try:
-                payload = bytes(data) if not error and data else None
+                callback(_CACHE[url])
+            except Exception as exc:
+                self.api.logger.error("JPC cached response failed: %s", exc)
+                self._finish()
+            return
+        if self._request_count >= MAX_REQUESTS:
+            self.api.logger.debug("JPC request budget exhausted")
+            self._finish()
+            return
+        self._request_count += 1
+        task = f"jpc_lookup_{next(_TASKS)}"
+        pending = None
+        settled = False
+        deadline = monotonic() + REQUEST_DEADLINE
+        timer = QTimer()
+        timer.setInterval(1000)
+
+        def settle(data=None, http=None, error=None, *, cancel=False, abort=False):
+            global _COOLDOWN_UNTIL
+            nonlocal settled
+            if settled:
+                return
+            settled = True
+            timer.stop()
+            timer.deleteLater()
+            self._cancel_request = None
+            try:
+                if abort and pending is not None and not pending.aborted:
+                    self.api.web_service.abort_task(pending)
+                if cancel or error == QNetworkReply.NetworkError.OperationCanceledError:
+                    self._finish()
+                    return
+                if not self._can_continue():
+                    return
+                status = self.api.web_service.http_response_code(http) if http is not None else 0
+                if status in (401, 403, 429, 503):
+                    if status in (429, 503):
+                        _COOLDOWN_UNTIL = max(_COOLDOWN_UNTIL, monotonic() + 60)
+                    self.api.logger.debug("JPC lookup stopped after HTTP %s", status)
+                    self._finish()
+                    return
+                limit = MAX_HTML_BYTES if cache else MAX_IMAGE_BYTES
+                payload = bytes(data) if not error and data and len(data) <= limit else None
                 if cache and payload:
-                    _CACHE[url] = payload.decode("utf-8", errors="replace")
+                    payload = payload.decode("utf-8", errors="replace")
+                    _CACHE[url] = payload
                     while len(_CACHE) > 48:
                         _CACHE.popitem(last=False)
-                    payload = _CACHE[url]
                 callback(payload)
             except Exception as exc:
                 self.api.logger.error("JPC lookup failed: %s", exc)
                 self._finish()
             finally:
-                self.api.complete_album_task(self.album, task)
+                # Picard already clears tasks when an album is removed.
+                if self._album_present():
+                    self.api.complete_album_task(self.album, task)
 
+        def watchdog():
+            # Picard can silently discard canceled requests without calling a handler.
+            if not self._album_present() or (pending is not None and pending.aborted):
+                settle(cancel=True, abort=True)
+            elif monotonic() >= deadline:
+                self.api.logger.debug("JPC request deadline exceeded")
+                settle(cancel=True, abort=True)
+
+        def start_request():
+            nonlocal pending
+            pending = self.api.web_service.download_url(url=url, handler=settle, priority=True)
+            return pending
+
+        self._cancel_request = lambda: settle(cancel=True, abort=True)
+        timer.timeout.connect(watchdog)
         try:
-            self.api.add_album_task(self.album, task, "JPC cover art lookup",
-                request_factory=lambda: self.api.web_service.download_url(
-                    url=url, handler=received, priority=True))
+            self.api.add_album_task(
+                self.album, task, "JPC cover art lookup", request_factory=start_request
+            )
+            if not settled:
+                timer.start()
         except Exception as exc:
             self.api.logger.error("JPC request could not be started: %s", exc)
-            self._finish()
+            settle(cancel=True, abort=True)
 
     def _try_images(self, urls, otherwise):
         pending = iter(urls)
         def advance():
-            if self._done:
+            if not self._can_continue():
                 return
             url = next((u for u in pending if u not in self._seen), None)
             if not url:
@@ -145,7 +236,10 @@ class JPCProvider(CoverArtProvider):
                     except Exception:
                         self.api.logger.debug("JPC rejected image %s", url)
                     else:
-                        if self.square_only and not _square(image.width, image.height):
+                        if min(image.width, image.height) < 100:
+                            self.api.logger.debug("JPC rejected tiny cover: %s x %s",
+                                                  image.width, image.height)
+                        elif self.square_only and not _square(image.width, image.height):
                             self.api.logger.debug("JPC rejected non-square cover: %s x %s",
                                                   image.width, image.height)
                         else:
@@ -157,6 +251,8 @@ class JPCProvider(CoverArtProvider):
         advance()
 
     def _next_relation(self):
+        if not self._can_continue():
+            return
         url = next(self._relations, None)
         if not url:
             self._start_search()
@@ -210,3 +306,16 @@ def enable(api):
         api.plugin_config.register_option(key, default)
     api.register_cover_art_provider(JPCProvider)
     api.register_cover_art_filter(filter_jpc_image)
+    api.register_album_post_removal_processor(_album_removed)
+
+
+def _album_removed(api, album):
+    for provider in tuple(_ACTIVE):
+        if provider.album is album:
+            provider.cancel()
+
+
+def disable():
+    for provider in tuple(_ACTIVE):
+        provider.cancel()
+    _CACHE.clear()

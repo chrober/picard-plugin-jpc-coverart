@@ -3,7 +3,7 @@ from html.parser import HTMLParser
 import json
 import re
 import unicodedata
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote_plus, urljoin, urlsplit
 
 from .barcode import normalize_barcode
 
@@ -42,7 +42,7 @@ def relationship_urls(release):
 
 
 def search_url(artist, title):
-    return BASE + "/s/" + quote(f"{artist} {title}", safe="") + "?searchtype=stichw"
+    return BASE + "/s/" + quote_plus(f"{artist} {title}".strip().lower())
 
 
 class Page(HTMLParser):
@@ -123,18 +123,25 @@ def parse_product(html, url):
         for album in many(node.get("subjectOf")):
             if not isinstance(album, dict) or "MusicAlbum" not in many(album.get("@type")):
                 continue
-            artists = [a.get("name", "") for a in many(album.get("byArtist")) if isinstance(a, dict)]
-            tracks = [t.get("name", "") for t in many(album.get("track")) if isinstance(t, dict)]
+            artists = [a["name"] for a in many(album.get("byArtist"))
+                       if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip()]
+            raw_tracks = many(album.get("track"))
+            tracks = [t["name"] for t in raw_tracks
+                      if isinstance(t, dict) and isinstance(t.get("name"), str) and t["name"].strip()]
+            if len(tracks) != len(raw_tracks):
+                tracks = []
             text = "\n".join(page.text)
             category = str(node.get("category") or "")
             disc_counts = {int(n) for n in re.findall(r"(?:Disk|Disc)\s+\d+\s+von\s+(\d+)", text, re.I)}
             count = next(iter(disc_counts)) if len(disc_counts) == 1 else None
-            if count is None and re.fullmatch(r"(?:CD|LP|DVD|SACD|Blu-ray)", category, re.I):
-                count = 1
+            # A bare category (e.g. CD) does not establish a medium count.
+            if count is None:
+                explicit_count = re.fullmatch(r"(\d+)\s+(?:CDs?|LPs?|DVDs?|SACDs?|Blu-rays?)", category, re.I)
+                if explicit_count:
+                    count = int(explicit_count[1])
             date = field(text, "Erscheinungstermin")
             year = re.search(r"\b(\d{4})\b", date)
-            if not year:
-                year = re.match(r"\d{4}", str(album.get("datePublished") or ""))
+            # datePublished in JPC JSON-LD can be a page timestamp. Use explicit release date only.
             barcode = normalize_barcode(node.get("gtin") or node.get("gtin13") or node.get("gtin12"))
             image = node.get("image") or album.get("image")
             # Only accept a known JPC front-cover URL for the selected product.

@@ -93,6 +93,8 @@ def fake_identify(data):
     if data.startswith(b"invalid"):
         raise IdentificationError("unrecognized image")
     width, height = (2400, 2170) if data.startswith(b"rectangle") else (2400, 2400)
+    if data.startswith(b"tiny"):
+        width = height = 50
     return types.SimpleNamespace(width=width, height=height, format_info=JPEG_FORMAT)
 
 
@@ -114,7 +116,8 @@ class CoverArtProvider:
         self.metadata = coverart.metadata
         self.queued = []
         self.finished = 0
-        self.album = object()
+        self.album = types.SimpleNamespace(id="test-album")
+        self.album.tagger = types.SimpleNamespace(albums={self.album.id: self.album})
         self.release = {}
 
     def enabled(self):
@@ -139,19 +142,98 @@ qt.QComboBox = ComboBox
 qt.QCheckBox = CheckBox
 callbacks = deque()
 qtcore = types.ModuleType("PyQt6.QtCore")
-qtcore.QTimer = types.SimpleNamespace(singleShot=lambda delay, callback: callbacks.append(callback))
+timers = []
+
+
+class Timer:
+    @staticmethod
+    def singleShot(delay, callback):
+        callbacks.append(callback)
+
+    def __init__(self):
+        self.active = False
+        self.timeout = types.SimpleNamespace(connect=self.connect)
+
+    def connect(self, callback):
+        self.callback = callback
+
+    def setInterval(self, delay):
+        self.interval = delay
+
+    def start(self):
+        self.active = True
+        timers.append(self)
+
+    def stop(self):
+        self.active = False
+
+    def deleteLater(self):
+        pass
+
+
+qtcore.QTimer = Timer
+qtnetwork = types.ModuleType("PyQt6.QtNetwork")
+qtnetwork.QNetworkReply = types.SimpleNamespace(NetworkError=types.SimpleNamespace(OperationCanceledError=5))
 qt.QFormLayout = qt.QLabel = qt.QVBoxLayout = Widget
 spec = importlib.util.spec_from_file_location(
     "jpc_test_plugin", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
 )
 plugin = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, "picard.util.imageinfo": imageinfo, spec.name: plugin}):
+with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, "PyQt6.QtNetwork": qtnetwork, "picard.util.imageinfo": imageinfo, spec.name: plugin}):
     spec.loader.exec_module(plugin)
 
 plugin.JPCOptions.api = types.SimpleNamespace(tr=lambda key, text, **kwargs: text.format(**kwargs))
 
 
+def drain_callbacks():
+    while callbacks:
+        callbacks.popleft()()
+
+
+def attach_network(provider, responses=None):
+    """Simulate Picard queued requests and registered album tasks."""
+    requests, active, pending = [], set(), []
+    responses = responses or {}
+
+    def download_url(url, handler, priority):
+        requests.append(url)
+        request = types.SimpleNamespace(aborted=False, handler=handler)
+        pending.append(request)
+        if url in responses and responses[url] is None:
+            return request  # Simulate a request whose callback is never invoked.
+        data = responses.get(url)
+        status = 200 if data else 404
+        if isinstance(data, tuple):
+            status, data = data
+        callbacks.append(lambda: handler(data, types.SimpleNamespace(status=status), 0 if status == 200 else 1))
+        return request
+
+    def add_task(album, task, description, request_factory):
+        active.add(task)
+        request_factory()
+
+    def complete_task(album, task):
+        active.discard(task)
+
+    provider.api = types.SimpleNamespace(
+        plugin_config=provider.api.plugin_config,
+        web_service=types.SimpleNamespace(
+            download_url=download_url, http_response_code=lambda reply: reply.status,
+            abort_task=lambda request: setattr(request, "aborted", True),
+        ),
+        add_album_task=add_task, complete_album_task=complete_task,
+        logger=types.SimpleNamespace(debug=lambda *a: None, error=lambda *a: None),
+    )
+    return requests, active, pending
+
+
 class Tests(unittest.TestCase):
+    def setUp(self):
+        callbacks.clear()
+        timers.clear()
+        plugin._CACHE.clear()
+        plugin._COOLDOWN_UNTIL = 0
+
     def provider(self, barcode=None, found=False, width=None):
         provider = plugin.JPCProvider(types.SimpleNamespace(
             metadata={"barcode": barcode}, front_image_found=found))
@@ -165,8 +247,13 @@ class Tests(unittest.TestCase):
     def test_jpc_example(self):
         provider = self.provider("0710347134121")
         self.assertTrue(provider.enabled())
-        self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.FINISHED)
-        self.assertEqual(len(provider.queued), 3)
+        url = plugin.cover_urls("0710347134121")[0]
+        requests, active, _ = attach_network(provider, {url: b"x" * 1500})
+        self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.WAIT)
+        drain_callbacks()
+        self.assertEqual(requests, [url])
+        self.assertFalse(active)
+        self.assertEqual(len(provider.queued), 1)
         image = provider.queued[0]
         self.assertEqual(image.url, "https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg")
         self.assertEqual(image.types, ["front"])
@@ -196,7 +283,8 @@ class Tests(unittest.TestCase):
         config = PluginConfig()
         plugin.enable(types.SimpleNamespace(
             plugin_config=config, register_cover_art_provider=registered.append,
-            register_cover_art_filter=filters.append))
+            register_cover_art_filter=filters.append,
+            register_album_post_removal_processor=lambda callback: None))
         self.assertEqual(filters, [plugin.filter_jpc_image])
         self.assertFalse(config["square_only"])
         self.assertEqual(registered, [plugin.JPCProvider])
@@ -215,8 +303,10 @@ class Tests(unittest.TestCase):
         page.save()
         provider = self.provider("0710347134121")
         provider.api = page.api
+        requests, _, _ = attach_network(provider)
         provider.queue_images()
-        self.assertEqual([image.url for image in provider.queued], [
+        drain_callbacks()
+        self.assertEqual(requests, [
             "https://media1.jpc.de/image/w1200/front/0/0710347134121.jpg",
             "https://media1.jpc.de/image/w600/front/0/0710347134121.jpg",
         ])
@@ -225,35 +315,29 @@ class Tests(unittest.TestCase):
         for width, expected in ((600, [600]), (1200, [1200, 600]), (2400, [2400, 1200, 600])):
             with self.subTest(width=width):
                 provider = self.provider("0710347134121", width=width)
+                requests, _, _ = attach_network(provider)
                 provider.queue_images()
-                self.assertEqual([image.url for image in provider.queued], [
+                drain_callbacks()
+                self.assertEqual(requests, [
                     f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
                     for size in expected])
-                self.assertTrue(all(not image.support_types and image.is_front
-                                    and image.types == ["front"] for image in provider.queued))
+                self.assertEqual(provider.queued, [])
 
     def test_fallback_queue_contract(self):
-        # Model Picard 3.0.5's native queue condition: skip candidates from
-        # sources without multiple types after accepting a front image.
         for available, expected in (({2400, 1200, 600}, [2400]),
                                     ({1200, 600}, [2400, 1200]),
                                     ({600}, [2400, 1200, 600]),
                                     (set(), [2400, 1200, 600])):
             with self.subTest(available=available):
                 provider = self.provider("0710347134121", width=2400)
+                url = lambda size: f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
+                requests, active, _ = attach_network(provider, {url(size): b"x" * 1500 for size in available})
                 provider.queue_images()
-                attempted = []
-                accepted = []
-                for image in provider.queued:
-                    if not image.support_types and provider.coverart.front_image_found:
-                        continue
-                    size = int(image.url.split("/w")[1].split("/")[0])
-                    attempted.append(size)
-                    if size in available:
-                        accepted.append(size)
-                        provider.coverart.front_image_found = image.is_front
-                self.assertEqual(attempted, expected)
-                self.assertEqual(accepted, [max(available)] if available else [])
+                drain_callbacks()
+                self.assertEqual(requests, [url(size) for size in expected])
+                self.assertEqual([image.url for image in provider.queued],
+                                 [url(max(available))] if available else [])
+                self.assertFalse(active)
 
     def test_invalid_width_uses_default(self):
         for width in (0, 999, "600", True, [], None):
@@ -289,13 +373,15 @@ PRODUCT_URL = "https://www.jpc.de/jpcng/poprock/detail/-/art/strange-kind-of-wom
 
 
 def product_html():
-    return '<script type="application/ld+json">' + json.dumps(PRODUCT) + '</script><div>Label:</div><div>Ruf</div>'
+    return '<script type="application/ld+json">' + json.dumps(PRODUCT) + '</script><div>Label:</div><div>Ruf</div><div>Erscheinungstermin:</div><div>4.12.2026</div>'
 
 
 class LookupTests(unittest.TestCase):
     def setUp(self):
         callbacks.clear()
+        timers.clear()
         plugin._CACHE.clear()
+        plugin._COOLDOWN_UNTIL = 0
 
     def wanted(self):
         return dict(artist="Strange Kind Of Women", title="Made In Germany I: Live",
@@ -332,26 +418,11 @@ class LookupTests(unittest.TestCase):
             config.register_option(key, default)
         config["search_lookup"] = search
         config["square_only"] = square_only
-        requests, active = [], set()
-        responses = responses or {}
-        def download_url(url, handler, priority):
-            requests.append(url)
-            data = responses.get(url)
-            callbacks.append(lambda: handler(data, None, 0 if data else 1))
-        def add_task(album, task, description, request_factory):
-            active.add(task)
-            request_factory()
-        def complete_task(album, task):
-            active.remove(task)
-        provider.api = types.SimpleNamespace(plugin_config=config,
-            web_service=types.SimpleNamespace(download_url=download_url),
-            add_album_task=add_task, complete_album_task=complete_task,
-            logger=types.SimpleNamespace(debug=lambda *a: None, error=lambda *a: None))
+        requests, active, _ = attach_network(provider, responses)
         self.assertTrue(provider.enabled())
         self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.WAIT)
         self.assertEqual(requests, [])
-        while callbacks:
-            callbacks.popleft()()
+        drain_callbacks()
         self.assertEqual(provider.finished, 1)
         self.assertFalse(active)
         return provider, requests
@@ -448,6 +519,115 @@ class LookupTests(unittest.TestCase):
                        urls[1]: b"x" * 1500})
         self.assertEqual(requests, [query, PRODUCT_URL] + urls[:2])
         self.assertEqual(provider.queued[0].url, urls[1])
+
+    def test_search_url_uses_jpc_path(self):
+        self.assertEqual(plugin.search_url("Yann Tiersen", "Eusa"),
+                         "https://www.jpc.de/s/yann+tiersen+eusa")
+
+    def test_unknown_disc_count_and_page_timestamp_are_not_edition_evidence(self):
+        product = plugin.parse_product(product_html().replace("<div>Erscheinungstermin:</div><div>4.12.2026</div>", ""), PRODUCT_URL)
+        self.assertIsNone(product["discs"])
+        self.assertEqual(product["year"], "")
+        self.assertIsNone(plugin.choose_candidate(dict(self.wanted(), label=""), [product], "strict"))
+
+
+class NetworkTests(unittest.TestCase):
+    provider = Tests.provider
+    setUp = Tests.setUp
+    def test_silent_cancel_resumes_queue_once(self):
+        provider = self.provider("0710347134121")
+        url = plugin.cover_urls("0710347134121")[0]
+        requests, active, pending = attach_network(provider, {url: None})
+        provider.queue_images()
+        drain_callbacks()
+        self.assertEqual(requests, [url])
+        pending[0].aborted = True
+        timers[-1].callback()
+        drain_callbacks()
+        self.assertEqual(provider.finished, 1)
+        self.assertFalse(active)
+        pending[0].handler(b"x" * 1500, None, 0)
+        drain_callbacks()
+        self.assertEqual(provider.finished, 1)
+        self.assertEqual(provider.queued, [])
+
+    def test_removed_album_stops_pending_lookup(self):
+        provider = self.provider("0710347134121")
+        url = plugin.cover_urls("0710347134121")[0]
+        requests, _, pending = attach_network(provider, {url: None})
+        provider.queue_images()
+        drain_callbacks()
+        provider.album.tagger.albums.clear()
+        plugin._album_removed(provider.api, provider.album)
+        pending[0].handler(b"x" * 1500, None, 0)
+        drain_callbacks()
+        self.assertTrue(pending[0].aborted)
+        self.assertNotIn(provider, plugin._ACTIVE)
+        self.assertEqual(requests, [url])
+        self.assertEqual(provider.finished, 0)
+        self.assertEqual(provider.queued, [])
+
+    def test_disable_cancels_active_request(self):
+        provider = self.provider("0710347134121")
+        url = plugin.cover_urls("0710347134121")[0]
+        requests, active, pending = attach_network(provider, {url: None})
+        provider.queue_images()
+        drain_callbacks()
+        plugin.disable()
+        drain_callbacks()
+        self.assertTrue(pending[0].aborted)
+        self.assertFalse(active)
+        self.assertEqual(provider.finished, 1)
+        self.assertEqual(requests, [url])
+
+    def test_rate_limit_stops_fallback_and_new_lookup(self):
+        provider = self.provider("0710347134121")
+        url = plugin.cover_urls("0710347134121")[0]
+        requests, active, _ = attach_network(provider, {url: (429, b"")})
+        provider.queue_images()
+        drain_callbacks()
+        self.assertEqual(requests, [url])
+        self.assertFalse(active)
+        self.assertEqual(provider.finished, 1)
+        other = self.provider("0710347134121")
+        self.assertEqual(other.queue_images(), CoverArtProvider.QueueState.FINISHED)
+
+    def test_invalid_and_tiny_images_fall_back(self):
+        provider = self.provider("0710347134121")
+        urls = plugin.cover_urls("0710347134121")
+        requests, active, _ = attach_network(provider, {
+            urls[0]: b"invalid" * 200, urls[1]: b"tiny" * 300, urls[2]: b"x" * 1500,
+        })
+        provider.queue_images()
+        drain_callbacks()
+        self.assertEqual(requests, urls)
+        self.assertFalse(active)
+        self.assertEqual([image.url for image in provider.queued], [urls[2]])
+
+    def test_deadline_aborts_silent_request(self):
+        provider = self.provider("0710347134121")
+        url = plugin.cover_urls("0710347134121")[0]
+        requests, active, pending = attach_network(provider, {url: None})
+        with patch.object(plugin, "monotonic", return_value=1000):
+            provider.queue_images()
+            drain_callbacks()
+        with patch.object(plugin, "monotonic", return_value=1000 + plugin.REQUEST_DEADLINE):
+            timers[-1].callback()
+            drain_callbacks()
+        self.assertTrue(pending[0].aborted)
+        self.assertFalse(active)
+        self.assertEqual(requests, [url])
+        self.assertEqual(provider.finished, 1)
+
+    def test_request_budget_stops_additional_fallback(self):
+        provider = self.provider("0710347134121")
+        requests, active, _ = attach_network(provider)
+        with patch.object(plugin, "MAX_REQUESTS", 1):
+            provider.queue_images()
+            drain_callbacks()
+        self.assertEqual(requests, plugin.cover_urls("0710347134121")[:1])
+        self.assertFalse(active)
+        self.assertEqual(provider.finished, 1)
 
 
 class FilterTests(unittest.TestCase):
