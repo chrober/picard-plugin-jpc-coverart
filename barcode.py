@@ -20,8 +20,8 @@ def normalize_barcode(value):
 
 
 def cover_url(value):
-    """Build a candidate URL using JPC's observed w600/front/0 pattern."""
+    """Build a candidate URL using JPC's observed w2400/front/0 pattern."""
     barcode = normalize_barcode(value)
     if barcode is None:
         return None
-    return f"https://media1.jpc.de/image/w600/front/0/{barcode}.jpg"
+    return f"https://media1.jpc.de/image/w2400/front/0/{barcode}.jpg"

@@ -53,7 +53,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.FINISHED)
         self.assertEqual(len(provider.queued), 1)
         image = provider.queued[0]
-        self.assertEqual(image.url, "https://media1.jpc.de/image/w600/front/0/0710347134121.jpg")
+        self.assertEqual(image.url, "https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg")
         self.assertEqual(image.types, ["front"])
         self.assertTrue(image.is_front)
 

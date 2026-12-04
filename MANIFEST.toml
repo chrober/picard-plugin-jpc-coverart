@@ -3,7 +3,7 @@ name = "JPC Cover Art"
 description = "Find front cover art on jpc.de using a release barcode."
 long_description = """
 Adds JPC as a cover art provider for MusicBrainz Picard 3. Uses the exact
-release barcode (EAN-13 or UPC-A) to request a front cover from JPC's image
+release barcode (EAN-13 or UPC-A) to request a front cover at up to 2400 pixels wide from JPC's image
 server. Place after the Cover Art Archive release provider to use it as a fallback.
 Does not upload images or modify MusicBrainz data.
 """
