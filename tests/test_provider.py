@@ -748,7 +748,9 @@ class LookupTests(unittest.TestCase):
         )
         self.assertIn("year=conflict", logs[-1])
         digital = dict(self.wanted(), format="digital")
-        self.assertIsNone(plugin.choose_candidate(digital, [candidate], "strict", debug))
+        self.assertIsNone(
+            plugin.choose_candidate(digital, [candidate], "strict", debug)
+        )
         self.assertIn("media format conflict", logs[-1])
         self.assertEqual(
             plugin.choose_candidate(digital, [candidate], "group", debug), candidate
