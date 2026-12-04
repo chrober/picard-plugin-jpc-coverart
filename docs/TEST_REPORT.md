@@ -50,5 +50,23 @@
 Version 0.2.5 skips all remaining sizes of a valid non-square JPC cover when
 square-only is enabled, adds matching diagnostics and prioritizes plausible URL
 slugs when more than six product links compete for the request budget. These
-changes require a focused repeat of the relevant live tests; the above results
-must not be treated as acceptance of the changed version.
+changes were partially verified in the following 0.2.5 tests.
+
+## Version 0.2.5 follow-up (2026-12-04)
+
+- Multi-album run: 117 audio files, 13 releases, 35/35 registered JPC tasks completed. Seven JPC covers and five covers from subsequent providers were assigned to metadata; one JPC image (Abigor – Opus IV) was queued but no subsequent processing or metadata assignment was logged.
+- Square-only optimization: four rectangular covers (Ablaze in Hatred – The Quietude Plains; Abscess – Tormented; Agathodaimon – Blacken the Angel; Agathodaimon – Chapter III) each required only one image request before search. Eight smaller-size requests were avoided relative to the previous strategy.
+- Matching diagnostics: five searches, two with no product links and three with six product links each. Fifteen candidates rejected for artist mismatch or missing artist, three without usable product metadata. No search match in this run.
+- Isolated retest of [Abigor – Opus IV](https://musicbrainz.org/release/1fd20c29-8234-418b-9efe-ce1e8e14f8b6): cached 394904-byte JPEG, 2400 × 2400; processed to 800 × 800 and assigned to metadata. The earlier omission did not reproduce. Cause remains unknown; monitor during RC testing rather than assume a fix.
+- Two barcode-free Aethernaeum releases ([Wanderungen durch den Daemmerwald](https://musicbrainz.org/release/0ffbda6e-4c1b-444f-bcd3-2a79dfa280bf), [Zwischen zwei Welten](https://musicbrainz.org/release/9013f09d-2783-47d2-9b4c-e114231bcba0)): twelve candidate pages (eleven books, one movie), all rejected for missing usable music metadata. Both lookups continued successfully to other providers. All twelve product pages were served from the plugin's HTML cache; this test does not demonstrate twelve live product requests.
+
+## Version 0.2.6 follow-up required
+
+The search-only category filter now skips known book paths before applying the
+six-product budget and ranks likely artist/title slugs, then music categories
+above unknown and movie categories. Unknown categories and movie links remain
+eligible; direct URL relationships are unchanged. Re-test the two Aethernaeum
+releases and a known successful search. The exact number of remaining candidates
+depends on the full search HTML; the earlier logs only show the six selected
+links per search. Successful lookup without a barcode, relaxed matching,
+cross-edition group matching and settings persistence remain open.

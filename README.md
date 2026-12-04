@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Development version (0.2.5). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Development version (0.2.6). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -41,9 +41,12 @@ Other providers are unaffected.
 ### Lookup methods
 Enable or disable barcode, JPC product URL relationship, and artist/album search independently.
 Methods run in that order. The first valid downloaded image is queued for Picard processing.
-Search reads at most six product pages, prioritizing URLs whose slugs contain the
-artist and album words when more links are available. Slugs are only a ranking hint;
-actual structured product metadata determines the match. The plugin caches up
+Search reads at most six product pages. Book-category links are excluded before
+applying that limit. Links whose slugs contain the artist and album words rank
+first; within equally relevant links, known music categories rank ahead of
+unknown categories and movies. Music DVDs and unknown categories remain eligible.
+The actual match still requires structured product metadata; direct MusicBrainz
+URL relationships are not subject to this search-only category filter. The plugin caches up
 to 48 successful HTML responses in memory. Debug logs explain matching decisions,
 cache hits and ambiguous results. Strict mode (default) requires matching artist,
 title, format and catalogue number or matching track order plus year/label evidence;

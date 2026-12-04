@@ -111,25 +111,49 @@ class Page(HTMLParser):
             self._json = None
 
 
-def search_results(html, artist="", title=""):
-    """Prioritize likely products before applying the request budget.
+def product_category(url):
+    """Recognize the storefront category in canonical and short product paths."""
+    parts = urlsplit(url).path.strip("/").split("/")
+    if parts and parts[0].lower() == "jpcng":
+        parts = parts[1:]
+    return parts[0].lower() if len(parts) > 1 and parts[1] == "detail" else ""
 
-    URL slugs are only hints: never use them to accept or reject an edition.
-    If too few links match, retain other links in their original order.
+
+def search_results(html, artist="", title=""):
+    """Exclude books and prioritize plausible music links before the request limit.
+
+    Unknown categories and movie links remain eligible (e.g. music DVDs).
+    Slugs and categories are ranking hints, not edition evidence.
     """
-    products = unique_products(Page(html).links, limit=None)
+    products = unique_products(
+        (url for url in Page(html).links if product_category(url) != "books"),
+        limit=None,
+    )
     artist_words = set(normalized(artist).split())
     title_words = set(normalized(title).split())
-    if len(products) <= MAX_PRODUCTS or not artist_words or not title_words:
-        return products[:MAX_PRODUCTS]
 
-    def likely(url):
+    def priority(url):
         slug = url.rsplit("/hnum/", 1)[0].rsplit("/", 1)[-1]
         words = set(normalized(unquote(slug)).split())
-        return artist_words <= words and title_words <= words
+        likely = bool(
+            artist_words
+            and title_words
+            and artist_words <= words
+            and title_words <= words
+        )
+        category = product_category(url)
+        category_rank = (
+            2
+            if category in ("poprock", "jazz", "classic")
+            else 0
+            if category == "movie"
+            else 1
+        )
+        return likely, category_rank
 
-    # Python's stable sort preserves page order among equally ranked links.
-    return sorted(products, key=likely, reverse=True)[:MAX_PRODUCTS]
+    # Preserve page order for equally ranked links. Strong slug matches take
+    # precedence even in unknown or movie categories.
+    return sorted(products, key=priority, reverse=True)[:MAX_PRODUCTS]
 
 
 def field(text, label):

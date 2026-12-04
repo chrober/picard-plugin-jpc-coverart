@@ -733,6 +733,56 @@ class LookupTests(unittest.TestCase):
         )
         self.assertEqual(plugin.search_results(html, "Unknown", "Title"), unrelated[:6])
 
+    def test_book_links_do_not_consume_product_budget(self):
+        books = [
+            f"https://www.jpc.de/jpcng/books/detail/-/art/book/hnum/{i}"
+            for i in range(1, 8)
+        ]
+        short_book = "https://www.jpc.de/books/detail/-/art/book/hnum/99"
+        html = "".join(
+            f'<a href="{url}">Product</a>' for url in books + [short_book, PRODUCT_URL]
+        )
+        self.assertEqual(plugin.search_results(html), [PRODUCT_URL])
+
+    def test_music_categories_rank_ahead_of_unknown_and_movie(self):
+        urls = [
+            "/jpcng/movie/detail/-/art/film/hnum/1",
+            "/other/detail/-/art/unknown/hnum/2",
+            "/jpcng/classic/detail/-/art/music/hnum/3",
+            "/jazz/detail/-/art/music/hnum/4",
+            "/poprock/detail/-/art/music/hnum/5",
+        ]
+        html = "".join(f'<a href="{url}">Product</a>' for url in urls)
+        expected = [urls[i] for i in (2, 3, 4, 1, 0)]
+        self.assertEqual(
+            plugin.search_results(html), ["https://www.jpc.de" + u for u in expected]
+        )
+
+    def test_relevant_movie_link_retained(self):
+        movie = PRODUCT_URL.replace("/poprock/", "/movie/")
+        other = "/jpcng/poprock/detail/-/art/other-record/hnum/1"
+        html = f'<a href="{other}">Other</a><a href="{movie}">Music DVD</a>'
+        self.assertEqual(
+            plugin.search_results(
+                html, "Strange Kind Of Women", "Made In Germany I: Live"
+            ),
+            [movie, "https://www.jpc.de" + other],
+        )
+
+    def test_book_only_search_skips_product_requests(self):
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        html = '<a href="/jpcng/books/detail/-/art/book/hnum/1">Book</a>'
+        provider, requests = self.async_provider(
+            search=True, responses={query: html.encode()}
+        )
+        self.assertEqual(requests, [query])
+        self.assertEqual(provider.queued, [])
+
+    def test_relationship_lookup_is_not_filtered_by_search_category(self):
+        url = PRODUCT_URL.replace("/poprock/", "/books/")
+        release = {"relations": [{"target-type": "url", "url": {"resource": url}}]}
+        self.assertEqual(plugin.relationship_urls(release), [url])
+
     def test_matching_diagnostics_and_mode_differences(self):
         candidate = plugin.parse_product(product_html(), PRODUCT_URL)
         logs = []
