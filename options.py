@@ -20,7 +20,7 @@ class JPCOptions(ProviderOptions):
         form = QFormLayout()
         form.addRow("Requested image width:", self.image_width)
         hint = QLabel(
-            "Actual image dimensions depend on the artwork available from JPC. "
+            "If a download fails, the next smaller size is tried. Actual image dimensions depend on the artwork available from JPC. "
             "Picard's cover art processing settings still apply.",
             self,
         )

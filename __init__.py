@@ -2,13 +2,16 @@
 
 from picard.plugin3.api import CoverArtImage, CoverArtProvider
 
-from .barcode import DEFAULT_IMAGE_WIDTH, WIDTH_OPTION, cover_url, normalize_barcode
+from .barcode import DEFAULT_IMAGE_WIDTH, WIDTH_OPTION, cover_urls, normalize_barcode
 from .options import JPCOptions
 
 
 class JPCCoverArtImage(CoverArtImage):
     sourceprefix = "JPC"
-    support_types = True
+    # JPC only supplies a front image. Picard skips untyped-source candidates
+    # once a front image has been accepted, even when other artwork is wanted.
+    # Explicit front metadata is still attached to each candidate.
+    support_types = False
 
 
 class JPCProvider(CoverArtProvider):
@@ -21,9 +24,9 @@ class JPCProvider(CoverArtProvider):
 
     def queue_images(self):
         width = self.api.plugin_config.get(WIDTH_OPTION, DEFAULT_IMAGE_WIDTH)
-        url = cover_url(self.metadata.get("barcode"), width)
-        if url and not self.coverart.front_image_found:
-            self.queue_put(JPCCoverArtImage(url=url, types=["front"], is_front=True))
+        if not self.coverart.front_image_found:
+            for url in cover_urls(self.metadata.get("barcode"), width):
+                self.queue_put(JPCCoverArtImage(url=url, types=["front"], is_front=True))
         return self.QueueState.FINISHED
 
 

@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Early test version (0.1.2). A standalone cover art provider using an exact
+Early test version (0.1.3). A standalone cover art provider using an exact
 release barcode, with no external Python dependencies or API keys.
 
 ## Installation
@@ -26,13 +26,16 @@ https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg
 Open **Options > Cover Art > JPC** and select the requested image width:
 600, 1200 or 2400 px (default). The setting is stored in Picard's plugin
 configuration. Save the settings and reload the release to request the
-selected size. Picard's separate cover art processing settings still apply.
+selected size. This is the maximum requested width: if a download fails, Picard
+tries the next smaller candidate (2400 → 1200 → 600, or 1200 → 600).
+Once a front image is accepted, the remaining candidates are skipped.
+Picard's separate cover art processing settings still apply.
 
 ## Scope and limitations
 
 - EAN-13 and UPC-A only, with GTIN check digit validation.
 - Front cover only; uses the observed JPC image URL pattern with configurable requested width (2400 by default). Actual image dimensions depend on the source available from JPC and Picard's cover art settings.
-- Requests one candidate URL using Picard's standard cover art queue. It does
+- Uses Picard's standard cover art queue for descending-width fallback. It does
   not query by artist or title, and skips releases without supported barcodes.
 - No MusicBrainz edits, no Cover Art Archive uploads. Picard handles storage
   and embedding using the user's own cover art settings.
@@ -44,7 +47,7 @@ selected size. Picard's separate cover art processing settings still apply.
   the exact cover. Inspect the returned image before saving.
 - The provider API was checked against Picard 3.0.5 source; offline tests use
   a mock API. The original 600-pixel provider has been manually verified in Picard;
-  the configurable width and native options page still need a manual integration test.
+  the configurable width, native options page and fallback still need a manual integration test. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
 ## Tests
 

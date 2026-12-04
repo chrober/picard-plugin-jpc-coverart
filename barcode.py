@@ -35,3 +35,12 @@ def cover_url(value, width=DEFAULT_IMAGE_WIDTH):
     if barcode is None:
         return None
     return f"https://media1.jpc.de/image/w{normalize_width(width)}/front/0/{barcode}.jpg"
+
+
+def cover_urls(value, width=DEFAULT_IMAGE_WIDTH):
+    """Return candidate URLs from the requested width down to the smallest."""
+    barcode = normalize_barcode(value)
+    if barcode is None:
+        return []
+    maximum = normalize_width(width)
+    return [cover_url(barcode, size) for size in reversed(IMAGE_WIDTHS) if size <= maximum]

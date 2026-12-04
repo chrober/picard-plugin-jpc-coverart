@@ -98,14 +98,15 @@ class Tests(unittest.TestCase):
         provider = self.provider("0710347134121")
         self.assertTrue(provider.enabled())
         self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.FINISHED)
-        self.assertEqual(len(provider.queued), 1)
+        self.assertEqual(len(provider.queued), 3)
         image = provider.queued[0]
         self.assertEqual(image.url, "https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg")
         self.assertEqual(image.types, ["front"])
         self.assertTrue(image.is_front)
+        self.assertFalse(image.support_types)
 
     def test_upc_padding(self):
-        self.assertEqual(plugin.cover_url("710347134121"), plugin.cover_url("0710347134121"))
+        self.assertEqual(plugin.cover_urls("710347134121"), plugin.cover_url("0710347134121"))
 
     def test_invalid_missing(self):
         for barcode in (None, "", "0000000000000", "0710347134122", "abc", "12345678", 710347134121):
@@ -132,12 +133,38 @@ class Tests(unittest.TestCase):
         self.assertEqual(plugin.JPCOptions.PARENT, "cover")
 
     def test_selected_widths(self):
-        for width in (600, 1200, 2400):
+        for width, expected in ((600, [600]), (1200, [1200, 600]), (2400, [2400, 1200, 600])):
             with self.subTest(width=width):
                 provider = self.provider("0710347134121", width=width)
                 provider.queue_images()
-                self.assertEqual(provider.queued[0].url,
-                    f"https://media1.jpc.de/image/w{width}/front/0/0710347134121.jpg")
+                self.assertEqual([image.url for image in provider.queued], [
+                    f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
+                    for size in expected])
+                self.assertTrue(all(not image.support_types and image.is_front
+                                    and image.types == ["front"] for image in provider.queued))
+
+    def test_fallback_queue_contract(self):
+        # Model Picard 3.0.5's native queue condition: skip candidates from
+        # sources without multiple types after accepting a front image.
+        for available, expected in (({2400, 1200, 600}, [2400]),
+                                    ({1200, 600}, [2400, 1200]),
+                                    ({600}, [2400, 1200, 600]),
+                                    (set(), [2400, 1200, 600])):
+            with self.subTest(available=available):
+                provider = self.provider("0710347134121", width=2400)
+                provider.queue_images()
+                attempted = []
+                accepted = []
+                for image in provider.queued:
+                    if not image.support_types and provider.coverart.front_image_found:
+                        continue
+                    size = int(image.url.split("/w")[1].split("/")[0])
+                    attempted.append(size)
+                    if size in available:
+                        accepted.append(size)
+                        provider.coverart.front_image_found = image.is_front
+                self.assertEqual(attempted, expected)
+                self.assertEqual(accepted, [max(available)] if available else [])
 
     def test_invalid_width_uses_default(self):
         for width in (0, 999, "600", True, [], None):
