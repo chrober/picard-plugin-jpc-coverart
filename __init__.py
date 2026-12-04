@@ -21,6 +21,7 @@ MAX_REQUESTS = 24
 REQUEST_DEADLINE = 120
 MAX_HTML_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
 
 
 class JPCCoverArtImage(CoverArtImage):
@@ -83,7 +84,7 @@ class JPCProvider(CoverArtProvider):
         return self.album.tagger.albums.get(self.album.id) is self.album
 
     def queue_images(self):
-        if self.coverart.front_image_found or monotonic() < _COOLDOWN_UNTIL:
+        if not self._album_present() or self.coverart.front_image_found or monotonic() < _COOLDOWN_UNTIL:
             return self.QueueState.FINISHED
         barcode, relations, search = self._methods()
         if not (barcode or relations or search):
@@ -101,8 +102,15 @@ class JPCProvider(CoverArtProvider):
         if self._mode not in MODES:
             self._mode = "strict"
         _ACTIVE.add(self)
-        QTimer.singleShot(0, lambda: self._try_images(cover_urls(barcode, self.width), self._next_relation))
+        QTimer.singleShot(0, lambda: self._start_lookup(barcode))
         return self.QueueState.WAIT
+
+    def _start_lookup(self, barcode):
+        try:
+            self._try_images(cover_urls(barcode, self.width), self._next_relation)
+        except Exception as exc:
+            self.api.logger.error("JPC lookup initialization failed: %s", exc)
+            self._finish()
 
     def _finish(self):
         if self._done:
@@ -164,7 +172,10 @@ class JPCProvider(CoverArtProvider):
             self._cancel_request = None
             try:
                 if abort and pending is not None and not pending.aborted:
-                    self.api.web_service.abort_task(pending)
+                    try:
+                        self.api.web_service.abort_task(pending)
+                    except (RuntimeError, ValueError, AttributeError) as exc:
+                        self.api.logger.debug("JPC request already disposed: %s", exc)
                 if cancel or error == QNetworkReply.NetworkError.OperationCanceledError:
                     self._finish()
                     return
@@ -191,7 +202,11 @@ class JPCProvider(CoverArtProvider):
             finally:
                 # Picard already clears tasks when an album is removed.
                 if self._album_present():
-                    self.api.complete_album_task(self.album, task)
+                    try:
+                        self.api.complete_album_task(self.album, task)
+                    except Exception as exc:
+                        self.api.logger.error("JPC task cleanup failed: %s", exc)
+                        self._finish()
 
         def watchdog():
             # Picard can silently discard canceled requests without calling a handler.
@@ -232,14 +247,17 @@ class JPCProvider(CoverArtProvider):
             def received(data):
                 if data and len(data) >= 1000:
                     try:
+                        info = identify(data)
+                        if not (100 <= info.width and 100 <= info.height
+                                and info.width * info.height <= MAX_IMAGE_PIXELS):
+                            self.api.logger.debug("JPC rejected image dimensions: %s x %s", info.width, info.height)
+                            advance()
+                            return
                         image = JPCCoverArtImage(url=url, data=data, types=["front"], is_front=True)
                     except Exception:
                         self.api.logger.debug("JPC rejected image %s", url)
                     else:
-                        if min(image.width, image.height) < 100:
-                            self.api.logger.debug("JPC rejected tiny cover: %s x %s",
-                                                  image.width, image.height)
-                        elif self.square_only and not _square(image.width, image.height):
+                        if self.square_only and not _square(image.width, image.height):
                             self.api.logger.debug("JPC rejected non-square cover: %s x %s",
                                                   image.width, image.height)
                         else:

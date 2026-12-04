@@ -95,6 +95,8 @@ def fake_identify(data):
     width, height = (2400, 2170) if data.startswith(b"rectangle") else (2400, 2400)
     if data.startswith(b"tiny"):
         width = height = 50
+    if data.startswith(b"huge"):
+        width = height = 10000
     return types.SimpleNamespace(width=width, height=height, format_info=JPEG_FORMAT)
 
 
@@ -532,6 +534,28 @@ class LookupTests(unittest.TestCase):
         self.assertEqual(product["year"], "")
         self.assertIsNone(plugin.choose_candidate(dict(self.wanted(), label=""), [product], "strict"))
 
+    def test_duplicate_sku_does_not_consume_search_slots(self):
+        other = PRODUCT_URL.replace("12922508", "12922487")
+        duplicate = PRODUCT_URL.replace("strange-kind-of-women-made-in-germany-i-live", "different-slug")
+        html = f'<a href="{PRODUCT_URL}">CD</a><a href="{duplicate}">Same CD</a><a href="{other}">LP</a>'
+        self.assertEqual(plugin.search_results(html), [PRODUCT_URL, other])
+
+    def test_malformed_relationships_are_ignored(self):
+        release = {"relations": [None, "invalid", {"target-type": "url", "url": "bad"},
+                     {"target-type": "url", "url": {"resource": PRODUCT_URL}}]}
+        self.assertEqual(plugin.relationship_urls(release), [PRODUCT_URL])
+
+    def test_mixed_media_not_treated_as_single_format(self):
+        candidate = plugin.parse_product(product_html(), PRODUCT_URL)
+        mixed = dict(candidate, format="mixed")
+        self.assertIsNone(plugin.choose_candidate(dict(self.wanted(), format="mixed"), [mixed], "strict"))
+        self.assertIsNone(plugin.choose_candidate(self.wanted(), [mixed], "relaxed"))
+
+    def test_product_without_valid_artist_is_skipped(self):
+        malformed = dict(PRODUCT, subjectOf=dict(PRODUCT["subjectOf"], byArtist=[{"name": None}]))
+        html = '<script type="application/ld+json">' + json.dumps(malformed) + '</script>'
+        self.assertIsNone(plugin.parse_product(html, PRODUCT_URL))
+
 
 class NetworkTests(unittest.TestCase):
     provider = Tests.provider
@@ -605,6 +629,16 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(requests, urls)
         self.assertFalse(active)
         self.assertEqual([image.url for image in provider.queued], [urls[2]])
+
+    def test_excessive_pixel_count_falls_back(self):
+        provider = self.provider("0710347134121")
+        urls = plugin.cover_urls("0710347134121")
+        requests, active, _ = attach_network(provider, {urls[0]: b"huge" * 300, urls[1]: b"x" * 1500})
+        provider.queue_images()
+        drain_callbacks()
+        self.assertEqual(requests, urls[:2])
+        self.assertFalse(active)
+        self.assertEqual([image.url for image in provider.queued], [urls[1]])
 
     def test_deadline_aborts_silent_request(self):
         provider = self.provider("0710347134121")

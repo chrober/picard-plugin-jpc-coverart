@@ -1,6 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Development version (0.2.3). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
+Development version (0.2.4). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -93,7 +93,7 @@ JPC lookups in this Picard session for at least 60 seconds. A request still
 waiting after 120 seconds (including queue time) is canceled. Album removal and
 plugin disable cancel the current lookup; late replies are ignored.
 Response bodies larger than 2 MiB (HTML) or 20 MiB (images) are discarded after
-receipt. Images with either dimension below 100 pixels are rejected. This
+receipt. Images with either dimension below 100 pixels or more than 25 million pixels are rejected before Picard processing. This
 heuristic does not identify all JPC placeholder artwork; actual placeholder
 responses still need verification.
 
@@ -110,7 +110,7 @@ The workaround is inactive when Picard already supplies format information.
 python -m unittest discover -s tests -v
 ```
 
-The CI workflow also validates the manifest with the official registry CLI, and checks locale files.
+The CI workflow checks Ruff linting and formatting, and validates the manifest with the official registry CLI, and checks locale files.
 
 API documentation: https://github.com/metabrainz/picard/tree/master/docs/PLUGINSV3
 

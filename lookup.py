@@ -32,13 +32,33 @@ def product_url(value):
     if (parts.scheme not in ("http", "https") or parts.netloc.lower() not in ("jpc.de", "www.jpc.de")
             or not re.search(r"/hnum/\d+/?$", parts.path)):
         return None
+    # Reject dot segments and encoded path delimiters before reconstructing URLs.
+    if any(segment in (".", "..") for segment in parts.path.split("/")) or re.search(r"%2f|%5c|%2e|\\\\", parts.path, re.I):
+        return None
     return BASE + parts.path.rstrip("/")
 
 
+def unique_products(urls):
+    """Deduplicate by JPC product number, not by the human-readable URL slug."""
+    result = {}
+    for url in urls:
+        if url:
+            sku = url.rsplit("/", 1)[-1]
+            result.setdefault(sku, url)
+            if len(result) >= MAX_PRODUCTS:
+                break
+    return list(result.values())
+
+
 def relationship_urls(release):
-    return list(dict.fromkeys(url for rel in (release or {}).get("relations", [])
-        if rel.get("target-type") == "url"
-        if (url := product_url((rel.get("url") or {}).get("resource")))))[:MAX_PRODUCTS]
+    urls = []
+    for rel in many((release or {}).get("relations")):
+        if not isinstance(rel, dict) or rel.get("target-type") != "url":
+            continue
+        target = rel.get("url")
+        if isinstance(target, dict):
+            urls.append(product_url(target.get("resource")))
+    return unique_products(urls)
 
 
 def search_url(artist, title):
@@ -79,7 +99,7 @@ class Page(HTMLParser):
 
 
 def search_results(html):
-    return Page(html).links[:MAX_PRODUCTS]
+    return unique_products(Page(html).links)
 
 
 def field(text, label):
@@ -89,21 +109,19 @@ def field(text, label):
 
 def format_key(value):
     value = normalized(value)
-    if "digital" in value or "download" in value:
-        return "digital"
-    if "sacd" in value:
-        return "sacd"
-    if "blu ray" in value:
-        return "bluray"
-    if "dvd" in value:
-        return "dvd"
-    if "vinyl" in value or re.search(r"\blps?\b", value):
-        return "vinyl"
-    if re.search(r"\bcds?\b", value):
-        return "cd"
-    if "cassette" in value:
-        return "cassette"
-    return ""
+    formats = set()
+    for key, pattern in (
+        ("digital", r"\b(?:digital|download)\b"),
+        ("sacd", r"\bsacds?\b"),
+        ("bluray", r"\bblu ray\b"),
+        ("dvd", r"\bdvds?\b"),
+        ("vinyl", r"\b(?:vinyl|lps?)\b"),
+        ("cd", r"\bcds?\b"),
+        ("cassette", r"\bcassettes?\b"),
+    ):
+        if re.search(pattern, value):
+            formats.add(key)
+    return next(iter(formats)) if len(formats) == 1 else "mixed" if formats else ""
 
 
 def parse_product(html, url):
@@ -148,8 +166,11 @@ def parse_product(html, url):
             match = re.fullmatch(r"https://media1\.jpc\.de/image/w\d+/front/0/(\d{12,13})\.jpg", image or "") if isinstance(image, str) else None
             image_code = normalize_barcode(match[1]) if match else None
             if not image_code or (barcode and barcode != image_code):
-                return None
-            return dict(url=url, title=album.get("name") or node.get("name"),
+                continue
+            title = album.get("name") or node.get("name")
+            if not isinstance(title, str) or not title.strip() or not artists:
+                continue
+            return dict(url=url, title=title,
                         artist=" & ".join(artists), barcode=barcode or image_code,
                         format=format_key(category), discs=count, tracks=tracks,
                         track_count=album.get("numTracks") or len(tracks) or None, year=year[0] if year else "",
@@ -168,7 +189,7 @@ def release_facts(metadata, release):
     catno = (labels[0].get("catalog-number") if labels else "") or metadata.get("catalognumber")
     return dict(artist=metadata.get("albumartist"), title=metadata.get("album"),
                 barcode=normalize_barcode(metadata.get("barcode")),
-                format=next(iter(formats)) if len(formats) == 1 else format_key(metadata.get("media")) if not media else "",
+                format=next(iter(formats)) if len(formats) == 1 else format_key(metadata.get("media")) if not media else "mixed",
                 discs=len(media) or None, tracks=tracks, track_count=len(tracks) or None,
                 year=str(release.get("date") or metadata.get("date") or "")[:4],
                 label=label, catno=catno)
@@ -193,6 +214,8 @@ def match_score(wanted, candidate, mode):
         comparisons["tracks"] = ([normalized(t) for t in wanted["tracks"]] ==
                                  [normalized(t) for t in candidate["tracks"]])
     if mode == "strict":
+        if wanted.get("format") == "mixed" or candidate.get("format") == "mixed":
+            return None
         if not comparisons.get("format") or False in comparisons.values():
             return None
         # Exact track sequence plus a further edition signal, or catalogue number.
