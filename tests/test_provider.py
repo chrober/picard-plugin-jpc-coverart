@@ -1,4 +1,5 @@
 """Offline checks with a minimal fake Picard provider API."""
+
 import importlib.util
 import json
 from collections import deque
@@ -175,16 +176,30 @@ class Timer:
 
 qtcore.QTimer = Timer
 qtnetwork = types.ModuleType("PyQt6.QtNetwork")
-qtnetwork.QNetworkReply = types.SimpleNamespace(NetworkError=types.SimpleNamespace(OperationCanceledError=5))
+qtnetwork.QNetworkReply = types.SimpleNamespace(
+    NetworkError=types.SimpleNamespace(OperationCanceledError=5)
+)
 qt.QFormLayout = qt.QLabel = qt.QVBoxLayout = Widget
 spec = importlib.util.spec_from_file_location(
     "jpc_test_plugin", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
 )
 plugin = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, "PyQt6.QtNetwork": qtnetwork, "picard.util.imageinfo": imageinfo, spec.name: plugin}):
+with patch.dict(
+    sys.modules,
+    {
+        "picard.plugin3.api": api,
+        "PyQt6.QtWidgets": qt,
+        "PyQt6.QtCore": qtcore,
+        "PyQt6.QtNetwork": qtnetwork,
+        "picard.util.imageinfo": imageinfo,
+        spec.name: plugin,
+    },
+):
     spec.loader.exec_module(plugin)
 
-plugin.JPCOptions.api = types.SimpleNamespace(tr=lambda key, text, **kwargs: text.format(**kwargs))
+plugin.JPCOptions.api = types.SimpleNamespace(
+    tr=lambda key, text, **kwargs: text.format(**kwargs)
+)
 
 
 def drain_callbacks():
@@ -207,7 +222,11 @@ def attach_network(provider, responses=None):
         status = 200 if data else 404
         if isinstance(data, tuple):
             status, data = data
-        callbacks.append(lambda: handler(data, types.SimpleNamespace(status=status), 0 if status == 200 else 1))
+        callbacks.append(
+            lambda: handler(
+                data, types.SimpleNamespace(status=status), 0 if status == 200 else 1
+            )
+        )
         return request
 
     def add_task(album, task, description, request_factory):
@@ -220,10 +239,12 @@ def attach_network(provider, responses=None):
     provider.api = types.SimpleNamespace(
         plugin_config=provider.api.plugin_config,
         web_service=types.SimpleNamespace(
-            download_url=download_url, http_response_code=lambda reply: reply.status,
+            download_url=download_url,
+            http_response_code=lambda reply: reply.status,
             abort_task=lambda request: setattr(request, "aborted", True),
         ),
-        add_album_task=add_task, complete_album_task=complete_task,
+        add_album_task=add_task,
+        complete_album_task=complete_task,
         logger=types.SimpleNamespace(debug=lambda *a: None, error=lambda *a: None),
     )
     return requests, active, pending
@@ -237,8 +258,11 @@ class Tests(unittest.TestCase):
         plugin._COOLDOWN_UNTIL = 0
 
     def provider(self, barcode=None, found=False, width=None):
-        provider = plugin.JPCProvider(types.SimpleNamespace(
-            metadata={"barcode": barcode}, front_image_found=found))
+        provider = plugin.JPCProvider(
+            types.SimpleNamespace(
+                metadata={"barcode": barcode}, front_image_found=found
+            )
+        )
         config = PluginConfig()
         config.register_option("image_width", 2400)
         if width is not None:
@@ -257,16 +281,28 @@ class Tests(unittest.TestCase):
         self.assertFalse(active)
         self.assertEqual(len(provider.queued), 1)
         image = provider.queued[0]
-        self.assertEqual(image.url, "https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg")
+        self.assertEqual(
+            image.url, "https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg"
+        )
         self.assertEqual(image.types, ["front"])
         self.assertTrue(image.is_front)
         self.assertFalse(image.support_types)
 
     def test_upc_padding(self):
-        self.assertEqual(plugin.cover_urls("710347134121"), plugin.cover_urls("0710347134121"))
+        self.assertEqual(
+            plugin.cover_urls("710347134121"), plugin.cover_urls("0710347134121")
+        )
 
     def test_invalid_missing(self):
-        for barcode in (None, "", "0000000000000", "0710347134122", "abc", "12345678", 710347134121):
+        for barcode in (
+            None,
+            "",
+            "0000000000000",
+            "0710347134122",
+            "abc",
+            "12345678",
+            710347134121,
+        ):
             with self.subTest(barcode=barcode):
                 provider = self.provider(barcode)
                 self.assertFalse(provider.enabled())
@@ -283,10 +319,14 @@ class Tests(unittest.TestCase):
         registered = []
         filters = []
         config = PluginConfig()
-        plugin.enable(types.SimpleNamespace(
-            plugin_config=config, register_cover_art_provider=registered.append,
-            register_cover_art_filter=filters.append,
-            register_album_post_removal_processor=lambda callback: None))
+        plugin.enable(
+            types.SimpleNamespace(
+                plugin_config=config,
+                register_cover_art_provider=registered.append,
+                register_cover_art_filter=filters.append,
+                register_album_post_removal_processor=lambda callback: None,
+            )
+        )
         self.assertEqual(filters, [plugin.filter_jpc_image])
         self.assertFalse(config["square_only"])
         self.assertEqual(registered, [plugin.JPCProvider])
@@ -308,39 +348,59 @@ class Tests(unittest.TestCase):
         requests, _, _ = attach_network(provider)
         provider.queue_images()
         drain_callbacks()
-        self.assertEqual(requests, [
-            "https://media1.jpc.de/image/w1200/front/0/0710347134121.jpg",
-            "https://media1.jpc.de/image/w600/front/0/0710347134121.jpg",
-        ])
+        self.assertEqual(
+            requests,
+            [
+                "https://media1.jpc.de/image/w1200/front/0/0710347134121.jpg",
+                "https://media1.jpc.de/image/w600/front/0/0710347134121.jpg",
+            ],
+        )
 
     def test_selected_widths(self):
-        for width, expected in ((600, [600]), (1200, [1200, 600]), (2400, [2400, 1200, 600])):
+        for width, expected in (
+            (600, [600]),
+            (1200, [1200, 600]),
+            (2400, [2400, 1200, 600]),
+        ):
             with self.subTest(width=width):
                 provider = self.provider("0710347134121", width=width)
                 requests, _, _ = attach_network(provider)
                 provider.queue_images()
                 drain_callbacks()
-                self.assertEqual(requests, [
-                    f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
-                    for size in expected])
+                self.assertEqual(
+                    requests,
+                    [
+                        f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
+                        for size in expected
+                    ],
+                )
                 self.assertEqual(provider.queued, [])
 
     def test_fallback_queue_contract(self):
-        for available, expected in (({2400, 1200, 600}, [2400]),
-                                    ({1200, 600}, [2400, 1200]),
-                                    ({600}, [2400, 1200, 600]),
-                                    (set(), [2400, 1200, 600])):
+        for available, expected in (
+            ({2400, 1200, 600}, [2400]),
+            ({1200, 600}, [2400, 1200]),
+            ({600}, [2400, 1200, 600]),
+            (set(), [2400, 1200, 600]),
+        ):
             with self.subTest(available=available):
                 provider = self.provider("0710347134121", width=2400)
-                def url(size):
-                    return f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
 
-                requests, active, _ = attach_network(provider, {url(size): b"x" * 1500 for size in available})
+                def url(size):
+                    return (
+                        f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
+                    )
+
+                requests, active, _ = attach_network(
+                    provider, {url(size): b"x" * 1500 for size in available}
+                )
                 provider.queue_images()
                 drain_callbacks()
                 self.assertEqual(requests, [url(size) for size in expected])
-                self.assertEqual([image.url for image in provider.queued],
-                                 [url(max(available))] if available else [])
+                self.assertEqual(
+                    [image.url for image in provider.queued],
+                    [url(max(available))] if available else [],
+                )
                 self.assertFalse(active)
 
     def test_invalid_width_uses_default(self):
@@ -372,12 +432,42 @@ class Tests(unittest.TestCase):
         page.load()
         self.assertEqual(page.image_width.currentData(), 2400)
 
-PRODUCT = {"@type":"Product","sku":12922508,"name":"Made In Germany I: Live","gtin":"0710347134121","category":"CD","image":"https://media1.jpc.de/image/w600/front/0/0710347134121.jpg","subjectOf":{"@type":"MusicAlbum","name":"Made In Germany I: Live","datePublished":"2026-12-04T09:46:48+01:00","byArtist":[{"name":"Strange Kind Of Women"}],"numTracks":9,"track":[{"name":"Purplebound","position":1},{"name":"Highway Star","position":2},{"name":"Perfect Strangers","position":3},{"name":"Strange Kind Of Woman","position":4},{"name":"Speed King","position":5},{"name":"Never Before","position":6},{"name":"Mistreated","position":7},{"name":"Black Night","position":8},{"name":"Into The Fire","position":9}]}}
+
+PRODUCT = {
+    "@type": "Product",
+    "sku": 12922508,
+    "name": "Made In Germany I: Live",
+    "gtin": "0710347134121",
+    "category": "CD",
+    "image": "https://media1.jpc.de/image/w600/front/0/0710347134121.jpg",
+    "subjectOf": {
+        "@type": "MusicAlbum",
+        "name": "Made In Germany I: Live",
+        "datePublished": "2026-12-04T09:46:48+01:00",
+        "byArtist": [{"name": "Strange Kind Of Women"}],
+        "numTracks": 9,
+        "track": [
+            {"name": "Purplebound", "position": 1},
+            {"name": "Highway Star", "position": 2},
+            {"name": "Perfect Strangers", "position": 3},
+            {"name": "Strange Kind Of Woman", "position": 4},
+            {"name": "Speed King", "position": 5},
+            {"name": "Never Before", "position": 6},
+            {"name": "Mistreated", "position": 7},
+            {"name": "Black Night", "position": 8},
+            {"name": "Into The Fire", "position": 9},
+        ],
+    },
+}
 PRODUCT_URL = "https://www.jpc.de/jpcng/poprock/detail/-/art/strange-kind-of-women-made-in-germany-i-live/hnum/12922508"
 
 
 def product_html():
-    return '<script type="application/ld+json">' + json.dumps(PRODUCT) + '</script><div>Label:</div><div>Ruf</div><div>Erscheinungstermin:</div><div>4.12.2026</div>'
+    return (
+        '<script type="application/ld+json">'
+        + json.dumps(PRODUCT)
+        + "</script><div>Label:</div><div>Ruf</div><div>Erscheinungstermin:</div><div>4.12.2026</div>"
+    )
 
 
 class LookupTests(unittest.TestCase):
@@ -388,35 +478,76 @@ class LookupTests(unittest.TestCase):
         plugin._COOLDOWN_UNTIL = 0
 
     def wanted(self):
-        return dict(artist="Strange Kind Of Women", title="Made In Germany I: Live",
-                    format="cd", discs=1, year="2026", label="Ruf", catno="",
-                    tracks=[t["name"] for t in PRODUCT["subjectOf"]["track"]],
-                    track_count=9, barcode=None)
+        return dict(
+            artist="Strange Kind Of Women",
+            title="Made In Germany I: Live",
+            format="cd",
+            discs=1,
+            year="2026",
+            label="Ruf",
+            catno="",
+            tracks=[t["name"] for t in PRODUCT["subjectOf"]["track"]],
+            track_count=9,
+            barcode=None,
+        )
 
     def test_product_and_matching(self):
         candidate = plugin.parse_product(product_html(), PRODUCT_URL)
         self.assertEqual(candidate["barcode"], "0710347134121")
-        self.assertIsNotNone(plugin.choose_candidate(self.wanted(), [candidate], "strict"))
+        self.assertIsNotNone(
+            plugin.choose_candidate(self.wanted(), [candidate], "strict")
+        )
         wrong = dict(candidate, format="vinyl")
         self.assertIsNone(plugin.choose_candidate(self.wanted(), [wrong], "strict"))
         self.assertIsNone(plugin.choose_candidate(self.wanted(), [wrong], "relaxed"))
-        self.assertEqual(plugin.choose_candidate(self.wanted(), [wrong], "group"), wrong)
+        self.assertEqual(
+            plugin.choose_candidate(self.wanted(), [wrong], "group"), wrong
+        )
         ambiguous = dict(candidate, barcode="999")
-        self.assertIsNone(plugin.choose_candidate(self.wanted(), [candidate, ambiguous], "strict"))
+        self.assertIsNone(
+            plugin.choose_candidate(self.wanted(), [candidate, ambiguous], "strict")
+        )
 
     def test_search_links_and_variant_identity(self):
         html = f'<a href="{PRODUCT_URL}">CD</a><a href="{PRODUCT_URL}?foo=1">duplicate</a><a href="https://evil.example/hnum/42">wrong</a>'
         self.assertEqual(plugin.search_results(html), [PRODUCT_URL])
-        self.assertIsNone(plugin.parse_product(product_html(), PRODUCT_URL.replace("12922508", "12922487")))
+        self.assertIsNone(
+            plugin.parse_product(
+                product_html(), PRODUCT_URL.replace("12922508", "12922487")
+            )
+        )
 
-    def async_provider(self, barcode=None, relationship=False, search=False, responses=None, square_only=False):
+    def async_provider(
+        self,
+        barcode=None,
+        relationship=False,
+        search=False,
+        responses=None,
+        square_only=False,
+    ):
         provider = Tests().provider(barcode)
-        provider.metadata.update(albumartist="Strange Kind Of Women", album="Made In Germany I: Live",
-                                 media="CD", date="2026", label="Ruf")
-        provider.release = {"media": [{"format": "CD", "tracks": [{"title": t["name"]}
-                             for t in PRODUCT["subjectOf"]["track"]]}], "date": "2026"}
+        provider.metadata.update(
+            albumartist="Strange Kind Of Women",
+            album="Made In Germany I: Live",
+            media="CD",
+            date="2026",
+            label="Ruf",
+        )
+        provider.release = {
+            "media": [
+                {
+                    "format": "CD",
+                    "tracks": [
+                        {"title": t["name"]} for t in PRODUCT["subjectOf"]["track"]
+                    ],
+                }
+            ],
+            "date": "2026",
+        }
         if relationship:
-            provider.release["relations"] = [{"target-type": "url", "url": {"resource": PRODUCT_URL}}]
+            provider.release["relations"] = [
+                {"target-type": "url", "url": {"resource": PRODUCT_URL}}
+            ]
         config = provider.api.plugin_config
         for key, default in plugin.DEFAULTS.items():
             config.register_option(key, default)
@@ -433,32 +564,44 @@ class LookupTests(unittest.TestCase):
 
     def test_no_barcode_relationship_lookup(self):
         image = plugin.cover_urls("0710347134121")[0]
-        provider, requests = self.async_provider(relationship=True,
-            responses={PRODUCT_URL: product_html().encode(), image: b"x" * 1500})
+        provider, requests = self.async_provider(
+            relationship=True,
+            responses={PRODUCT_URL: product_html().encode(), image: b"x" * 1500},
+        )
         self.assertEqual(requests, [PRODUCT_URL, image])
         self.assertEqual(provider.queued[0].url, image)
 
     def test_no_barcode_search_lookup(self):
         image = plugin.cover_urls("0710347134121")[0]
         query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
-        provider, requests = self.async_provider(search=True,
-            responses={query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
-                       PRODUCT_URL: product_html().encode(), image: b"x" * 1500})
+        provider, requests = self.async_provider(
+            search=True,
+            responses={
+                query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
+                PRODUCT_URL: product_html().encode(),
+                image: b"x" * 1500,
+            },
+        )
         self.assertEqual(requests, [query, PRODUCT_URL, image])
         self.assertEqual(provider.queued[0].url, image)
 
     def test_barcode_success_skips_search_and_relationship(self):
         image = plugin.cover_urls("0710347134121")[0]
-        provider, requests = self.async_provider(barcode="0710347134121", relationship=True,
-            search=True, responses={image: b"x" * 1500})
+        provider, requests = self.async_provider(
+            barcode="0710347134121",
+            relationship=True,
+            search=True,
+            responses={image: b"x" * 1500},
+        )
         self.assertEqual(requests, [image])
         self.assertEqual(len(provider.queued), 1)
 
     def test_failed_barcode_tries_relationship_then_search(self):
         urls = plugin.cover_urls("0710347134121")
         query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
-        provider, requests = self.async_provider(barcode="0710347134121", relationship=True,
-            search=True, responses={})
+        provider, requests = self.async_provider(
+            barcode="0710347134121", relationship=True, search=True, responses={}
+        )
         self.assertEqual(requests, urls + [PRODUCT_URL, query])
         self.assertEqual(provider.queued, [])
 
@@ -486,80 +629,127 @@ class LookupTests(unittest.TestCase):
 
     def test_square_only_rejects_rectangle_and_tries_next_size(self):
         urls = plugin.cover_urls("0710347134121")
-        provider, requests = self.async_provider(barcode="0710347134121", search=True,
-            square_only=True, responses={urls[0]: b"rectangle" * 200, urls[1]: b"x" * 1500})
+        provider, requests = self.async_provider(
+            barcode="0710347134121",
+            search=True,
+            square_only=True,
+            responses={urls[0]: b"rectangle" * 200, urls[1]: b"x" * 1500},
+        )
         self.assertEqual(requests, urls[:2])
         self.assertEqual([image.url for image in provider.queued], [urls[1]])
 
     def test_rectangles_allowed_by_default(self):
         url = plugin.cover_urls("0710347134121")[0]
-        provider, requests = self.async_provider(barcode="0710347134121", search=True,
-            responses={url: b"rectangle" * 200})
+        provider, requests = self.async_provider(
+            barcode="0710347134121", search=True, responses={url: b"rectangle" * 200}
+        )
         self.assertEqual(requests, [url])
         self.assertEqual(provider.queued[0].height, 2170)
 
     def test_square_only_exhaustion_continues_to_search(self):
         urls = plugin.cover_urls("0710347134121")
         query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
-        provider, requests = self.async_provider(barcode="0710347134121", search=True,
-            square_only=True, responses={url: b"rectangle" * 200 for url in urls})
+        provider, requests = self.async_provider(
+            barcode="0710347134121",
+            search=True,
+            square_only=True,
+            responses={url: b"rectangle" * 200 for url in urls},
+        )
         self.assertEqual(requests, urls + [query])
         self.assertEqual(provider.queued, [])
 
     def test_square_only_relationship_lookup(self):
         urls = plugin.cover_urls("0710347134121")
-        provider, requests = self.async_provider(relationship=True, square_only=True,
-            responses={PRODUCT_URL: product_html().encode(),
-                       urls[0]: b"rectangle" * 200, urls[1]: b"x" * 1500})
+        provider, requests = self.async_provider(
+            relationship=True,
+            square_only=True,
+            responses={
+                PRODUCT_URL: product_html().encode(),
+                urls[0]: b"rectangle" * 200,
+                urls[1]: b"x" * 1500,
+            },
+        )
         self.assertEqual(requests, [PRODUCT_URL] + urls[:2])
         self.assertEqual(provider.queued[0].url, urls[1])
 
     def test_square_only_search_lookup(self):
         urls = plugin.cover_urls("0710347134121")
         query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
-        provider, requests = self.async_provider(search=True, square_only=True,
-            responses={query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
-                       PRODUCT_URL: product_html().encode(), urls[0]: b"rectangle" * 200,
-                       urls[1]: b"x" * 1500})
+        provider, requests = self.async_provider(
+            search=True,
+            square_only=True,
+            responses={
+                query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
+                PRODUCT_URL: product_html().encode(),
+                urls[0]: b"rectangle" * 200,
+                urls[1]: b"x" * 1500,
+            },
+        )
         self.assertEqual(requests, [query, PRODUCT_URL] + urls[:2])
         self.assertEqual(provider.queued[0].url, urls[1])
 
     def test_search_url_uses_jpc_path(self):
-        self.assertEqual(plugin.search_url("Yann Tiersen", "Eusa"),
-                         "https://www.jpc.de/s/yann+tiersen+eusa")
+        self.assertEqual(
+            plugin.search_url("Yann Tiersen", "Eusa"),
+            "https://www.jpc.de/s/yann+tiersen+eusa",
+        )
 
     def test_unknown_disc_count_and_page_timestamp_are_not_edition_evidence(self):
-        product = plugin.parse_product(product_html().replace("<div>Erscheinungstermin:</div><div>4.12.2026</div>", ""), PRODUCT_URL)
+        product = plugin.parse_product(
+            product_html().replace(
+                "<div>Erscheinungstermin:</div><div>4.12.2026</div>", ""
+            ),
+            PRODUCT_URL,
+        )
         self.assertIsNone(product["discs"])
         self.assertEqual(product["year"], "")
-        self.assertIsNone(plugin.choose_candidate(dict(self.wanted(), label=""), [product], "strict"))
+        self.assertIsNone(
+            plugin.choose_candidate(dict(self.wanted(), label=""), [product], "strict")
+        )
 
     def test_duplicate_sku_does_not_consume_search_slots(self):
         other = PRODUCT_URL.replace("12922508", "12922487")
-        duplicate = PRODUCT_URL.replace("strange-kind-of-women-made-in-germany-i-live", "different-slug")
+        duplicate = PRODUCT_URL.replace(
+            "strange-kind-of-women-made-in-germany-i-live", "different-slug"
+        )
         html = f'<a href="{PRODUCT_URL}">CD</a><a href="{duplicate}">Same CD</a><a href="{other}">LP</a>'
         self.assertEqual(plugin.search_results(html), [PRODUCT_URL, other])
 
     def test_malformed_relationships_are_ignored(self):
-        release = {"relations": [None, "invalid", {"target-type": "url", "url": "bad"},
-                     {"target-type": "url", "url": {"resource": PRODUCT_URL}}]}
+        release = {
+            "relations": [
+                None,
+                "invalid",
+                {"target-type": "url", "url": "bad"},
+                {"target-type": "url", "url": {"resource": PRODUCT_URL}},
+            ]
+        }
         self.assertEqual(plugin.relationship_urls(release), [PRODUCT_URL])
 
     def test_mixed_media_not_treated_as_single_format(self):
         candidate = plugin.parse_product(product_html(), PRODUCT_URL)
         mixed = dict(candidate, format="mixed")
-        self.assertIsNone(plugin.choose_candidate(dict(self.wanted(), format="mixed"), [mixed], "strict"))
+        self.assertIsNone(
+            plugin.choose_candidate(
+                dict(self.wanted(), format="mixed"), [mixed], "strict"
+            )
+        )
         self.assertIsNone(plugin.choose_candidate(self.wanted(), [mixed], "relaxed"))
 
     def test_product_without_valid_artist_is_skipped(self):
-        malformed = dict(PRODUCT, subjectOf=dict(PRODUCT["subjectOf"], byArtist=[{"name": None}]))
-        html = '<script type="application/ld+json">' + json.dumps(malformed) + '</script>'
+        malformed = dict(
+            PRODUCT, subjectOf=dict(PRODUCT["subjectOf"], byArtist=[{"name": None}])
+        )
+        html = (
+            '<script type="application/ld+json">' + json.dumps(malformed) + "</script>"
+        )
         self.assertIsNone(plugin.parse_product(html, PRODUCT_URL))
 
 
 class NetworkTests(unittest.TestCase):
     provider = Tests.provider
     setUp = Tests.setUp
+
     def test_silent_cancel_resumes_queue_once(self):
         provider = self.provider("0710347134121")
         url = plugin.cover_urls("0710347134121")[0]
@@ -621,9 +811,14 @@ class NetworkTests(unittest.TestCase):
     def test_invalid_and_tiny_images_fall_back(self):
         provider = self.provider("0710347134121")
         urls = plugin.cover_urls("0710347134121")
-        requests, active, _ = attach_network(provider, {
-            urls[0]: b"invalid" * 200, urls[1]: b"tiny" * 300, urls[2]: b"x" * 1500,
-        })
+        requests, active, _ = attach_network(
+            provider,
+            {
+                urls[0]: b"invalid" * 200,
+                urls[1]: b"tiny" * 300,
+                urls[2]: b"x" * 1500,
+            },
+        )
         provider.queue_images()
         drain_callbacks()
         self.assertEqual(requests, urls)
@@ -633,7 +828,9 @@ class NetworkTests(unittest.TestCase):
     def test_excessive_pixel_count_falls_back(self):
         provider = self.provider("0710347134121")
         urls = plugin.cover_urls("0710347134121")
-        requests, active, _ = attach_network(provider, {urls[0]: b"huge" * 300, urls[1]: b"x" * 1500})
+        requests, active, _ = attach_network(
+            provider, {urls[0]: b"huge" * 300, urls[1]: b"x" * 1500}
+        )
         provider.queue_images()
         drain_callbacks()
         self.assertEqual(requests, urls[:2])
@@ -647,7 +844,9 @@ class NetworkTests(unittest.TestCase):
         with patch.object(plugin, "monotonic", return_value=1000):
             provider.queue_images()
             drain_callbacks()
-        with patch.object(plugin, "monotonic", return_value=1000 + plugin.REQUEST_DEADLINE):
+        with patch.object(
+            plugin, "monotonic", return_value=1000 + plugin.REQUEST_DEADLINE
+        ):
             timers[-1].callback()
             drain_callbacks()
         self.assertTrue(pending[0].aborted)
@@ -671,34 +870,59 @@ class FilterTests(unittest.TestCase):
         config = PluginConfig()
         config.register_option("square_only", False)
         config["square_only"] = square_only
-        return types.SimpleNamespace(plugin_config=config, logger=types.SimpleNamespace(debug=lambda *a: None))
+        return types.SimpleNamespace(
+            plugin_config=config, logger=types.SimpleNamespace(debug=lambda *a: None)
+        )
 
     def test_preloaded_image_missing_format_is_repaired(self):
         image = plugin.JPCCoverArtImage(data=b"x" * 1500)
-        info = types.SimpleNamespace(width=2400, height=2400, format_info=None,
-                                     mime="image/jpeg", extension=".jpg")
-        self.assertTrue(plugin.filter_jpc_image(self.config_api(), image.data, info, None, image))
+        info = types.SimpleNamespace(
+            width=2400,
+            height=2400,
+            format_info=None,
+            mime="image/jpeg",
+            extension=".jpg",
+        )
+        self.assertTrue(
+            plugin.filter_jpc_image(self.config_api(), image.data, info, None, image)
+        )
         self.assertIs(info.format_info, JPEG_FORMAT)
         self.assertEqual(info.mime, "image/jpeg")
         self.assertEqual(info.extension, ".jpg")
 
     def test_native_download_filter_rejects_rectangle_only_when_enabled(self):
-        image = plugin.JPCCoverArtImage(url="https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg")
+        image = plugin.JPCCoverArtImage(
+            url="https://media1.jpc.de/image/w2400/front/0/0710347134121.jpg"
+        )
         info = types.SimpleNamespace(width=2400, height=2170, format_info=JPEG_FORMAT)
-        self.assertFalse(plugin.filter_jpc_image(self.config_api(True), b"", info, None, image))
-        self.assertTrue(plugin.filter_jpc_image(self.config_api(False), b"", info, None, image))
+        self.assertFalse(
+            plugin.filter_jpc_image(self.config_api(True), b"", info, None, image)
+        )
+        self.assertTrue(
+            plugin.filter_jpc_image(self.config_api(False), b"", info, None, image)
+        )
         self.assertIs(info.format_info, JPEG_FORMAT)
         info.height = 2400
-        self.assertTrue(plugin.filter_jpc_image(self.config_api(True), b"", info, None, image))
+        self.assertTrue(
+            plugin.filter_jpc_image(self.config_api(True), b"", info, None, image)
+        )
 
     def test_filter_does_not_affect_other_providers(self):
         info = types.SimpleNamespace(width=2400, height=2170, format_info=None)
-        self.assertTrue(plugin.filter_jpc_image(self.config_api(True), b"invalid", info, None, CoverArtImage()))
+        self.assertTrue(
+            plugin.filter_jpc_image(
+                self.config_api(True), b"invalid", info, None, CoverArtImage()
+            )
+        )
         self.assertIsNone(info.format_info)
 
     def test_missing_format_with_invalid_data_is_rejected(self):
         info = types.SimpleNamespace(width=600, height=600, format_info=None)
-        self.assertFalse(plugin.filter_jpc_image(self.config_api(), b"invalid", info, None, plugin.JPCCoverArtImage()))
+        self.assertFalse(
+            plugin.filter_jpc_image(
+                self.config_api(), b"invalid", info, None, plugin.JPCCoverArtImage()
+            )
+        )
 
 
 if __name__ == "__main__":

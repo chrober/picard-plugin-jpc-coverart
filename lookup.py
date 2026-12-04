@@ -1,4 +1,5 @@
 """Conservative JPC product parsing and edition matching (no network I/O)."""
+
 from html.parser import HTMLParser
 import json
 import re
@@ -9,13 +10,20 @@ from .barcode import normalize_barcode
 
 BASE = "https://www.jpc.de"
 MAX_PRODUCTS = 6
-DEFAULTS = {"barcode_lookup": True, "url_lookup": True, "search_lookup": True,
-            "matching": "strict", "square_only": False}
+DEFAULTS = {
+    "barcode_lookup": True,
+    "url_lookup": True,
+    "search_lookup": True,
+    "matching": "strict",
+    "square_only": False,
+}
 MODES = ("strict", "relaxed", "group")
 
 
 def normalized(value):
-    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", str(value or "")).casefold()))
+    return " ".join(
+        re.findall(r"\w+", unicodedata.normalize("NFKC", str(value or "")).casefold())
+    )
 
 
 def many(value):
@@ -29,11 +37,16 @@ def product_url(value):
         parts = urlsplit(urljoin(BASE, value))
     except ValueError:
         return None
-    if (parts.scheme not in ("http", "https") or parts.netloc.lower() not in ("jpc.de", "www.jpc.de")
-            or not re.search(r"/hnum/\d+/?$", parts.path)):
+    if (
+        parts.scheme not in ("http", "https")
+        or parts.netloc.lower() not in ("jpc.de", "www.jpc.de")
+        or not re.search(r"/hnum/\d+/?$", parts.path)
+    ):
         return None
     # Reject dot segments and encoded path delimiters before reconstructing URLs.
-    if any(segment in (".", "..") for segment in parts.path.split("/")) or re.search(r"%2f|%5c|%2e|\\\\", parts.path, re.I):
+    if any(segment in (".", "..") for segment in parts.path.split("/")) or re.search(
+        r"%2f|%5c|%2e|\\\\", parts.path, re.I
+    ):
         return None
     return BASE + parts.path.rstrip("/")
 
@@ -139,42 +152,76 @@ def parse_product(html, url):
         if str(node.get("sku")) != sku[1]:
             continue
         for album in many(node.get("subjectOf")):
-            if not isinstance(album, dict) or "MusicAlbum" not in many(album.get("@type")):
+            if not isinstance(album, dict) or "MusicAlbum" not in many(
+                album.get("@type")
+            ):
                 continue
-            artists = [a["name"] for a in many(album.get("byArtist"))
-                       if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip()]
+            artists = [
+                a["name"]
+                for a in many(album.get("byArtist"))
+                if isinstance(a, dict)
+                and isinstance(a.get("name"), str)
+                and a["name"].strip()
+            ]
             raw_tracks = many(album.get("track"))
-            tracks = [t["name"] for t in raw_tracks
-                      if isinstance(t, dict) and isinstance(t.get("name"), str) and t["name"].strip()]
+            tracks = [
+                t["name"]
+                for t in raw_tracks
+                if isinstance(t, dict)
+                and isinstance(t.get("name"), str)
+                and t["name"].strip()
+            ]
             if len(tracks) != len(raw_tracks):
                 tracks = []
             text = "\n".join(page.text)
             category = str(node.get("category") or "")
-            disc_counts = {int(n) for n in re.findall(r"(?:Disk|Disc)\s+\d+\s+von\s+(\d+)", text, re.I)}
+            disc_counts = {
+                int(n)
+                for n in re.findall(r"(?:Disk|Disc)\s+\d+\s+von\s+(\d+)", text, re.I)
+            }
             count = next(iter(disc_counts)) if len(disc_counts) == 1 else None
             # A bare category (e.g. CD) does not establish a medium count.
             if count is None:
-                explicit_count = re.fullmatch(r"(\d+)\s+(?:CDs?|LPs?|DVDs?|SACDs?|Blu-rays?)", category, re.I)
+                explicit_count = re.fullmatch(
+                    r"(\d+)\s+(?:CDs?|LPs?|DVDs?|SACDs?|Blu-rays?)", category, re.I
+                )
                 if explicit_count:
                     count = int(explicit_count[1])
             date = field(text, "Erscheinungstermin")
             year = re.search(r"\b(\d{4})\b", date)
             # datePublished in JPC JSON-LD can be a page timestamp. Use explicit release date only.
-            barcode = normalize_barcode(node.get("gtin") or node.get("gtin13") or node.get("gtin12"))
+            barcode = normalize_barcode(
+                node.get("gtin") or node.get("gtin13") or node.get("gtin12")
+            )
             image = node.get("image") or album.get("image")
             # Only accept a known JPC front-cover URL for the selected product.
-            match = re.fullmatch(r"https://media1\.jpc\.de/image/w\d+/front/0/(\d{12,13})\.jpg", image or "") if isinstance(image, str) else None
+            match = (
+                re.fullmatch(
+                    r"https://media1\.jpc\.de/image/w\d+/front/0/(\d{12,13})\.jpg",
+                    image or "",
+                )
+                if isinstance(image, str)
+                else None
+            )
             image_code = normalize_barcode(match[1]) if match else None
             if not image_code or (barcode and barcode != image_code):
                 continue
             title = album.get("name") or node.get("name")
             if not isinstance(title, str) or not title.strip() or not artists:
                 continue
-            return dict(url=url, title=title,
-                        artist=" & ".join(artists), barcode=barcode or image_code,
-                        format=format_key(category), discs=count, tracks=tracks,
-                        track_count=album.get("numTracks") or len(tracks) or None, year=year[0] if year else "",
-                        label=field(text, "Label"), catno=field(text, "Katalognummer"))
+            return dict(
+                url=url,
+                title=title,
+                artist=" & ".join(artists),
+                barcode=barcode or image_code,
+                format=format_key(category),
+                discs=count,
+                tracks=tracks,
+                track_count=album.get("numTracks") or len(tracks) or None,
+                year=year[0] if year else "",
+                label=field(text, "Label"),
+                catno=field(text, "Katalognummer"),
+            )
     return None
 
 
@@ -182,28 +229,52 @@ def release_facts(metadata, release):
     release = release or {}
     media = release.get("media") or []
     formats = {format_key(m.get("format")) for m in media}
-    tracks = [t.get("title") or (t.get("recording") or {}).get("title") or ""
-              for m in media for t in m.get("tracks", [])]
+    tracks = [
+        t.get("title") or (t.get("recording") or {}).get("title") or ""
+        for m in media
+        for t in m.get("tracks", [])
+    ]
     labels = release.get("label-info") or []
-    label = ((labels[0].get("label") or {}).get("name") if labels else "") or metadata.get("label")
-    catno = (labels[0].get("catalog-number") if labels else "") or metadata.get("catalognumber")
-    return dict(artist=metadata.get("albumartist"), title=metadata.get("album"),
-                barcode=normalize_barcode(metadata.get("barcode")),
-                format=next(iter(formats)) if len(formats) == 1 else format_key(metadata.get("media")) if not media else "mixed",
-                discs=len(media) or None, tracks=tracks, track_count=len(tracks) or None,
-                year=str(release.get("date") or metadata.get("date") or "")[:4],
-                label=label, catno=catno)
+    label = (
+        (labels[0].get("label") or {}).get("name") if labels else ""
+    ) or metadata.get("label")
+    catno = (labels[0].get("catalog-number") if labels else "") or metadata.get(
+        "catalognumber"
+    )
+    return dict(
+        artist=metadata.get("albumartist"),
+        title=metadata.get("album"),
+        barcode=normalize_barcode(metadata.get("barcode")),
+        format=next(iter(formats))
+        if len(formats) == 1
+        else format_key(metadata.get("media"))
+        if not media
+        else "mixed",
+        discs=len(media) or None,
+        tracks=tracks,
+        track_count=len(tracks) or None,
+        year=str(release.get("date") or metadata.get("date") or "")[:4],
+        label=label,
+        catno=catno,
+    )
 
 
 def match_score(wanted, candidate, mode):
-    if not all(normalized(wanted.get(k)) and normalized(wanted[k]) == normalized(candidate.get(k))
-               for k in ("artist", "title")):
+    if not all(
+        normalized(wanted.get(k))
+        and normalized(wanted[k]) == normalized(candidate.get(k))
+        for k in ("artist", "title")
+    ):
         return None
     if mode == "group":
         return 0
     if wanted.get("barcode") and candidate.get("barcode") != wanted["barcode"]:
         return None
-    if wanted.get("format") and candidate.get("format") and wanted["format"] != candidate["format"]:
+    if (
+        wanted.get("format")
+        and candidate.get("format")
+        and wanted["format"] != candidate["format"]
+    ):
         return None
     comparisons = {}
     for key in ("format", "discs", "track_count", "year", "label", "catno"):
@@ -211,25 +282,43 @@ def match_score(wanted, candidate, mode):
         if a and b:
             comparisons[key] = normalized(a) == normalized(b)
     if wanted.get("tracks") and candidate.get("tracks"):
-        comparisons["tracks"] = ([normalized(t) for t in wanted["tracks"]] ==
-                                 [normalized(t) for t in candidate["tracks"]])
+        comparisons["tracks"] = [normalized(t) for t in wanted["tracks"]] == [
+            normalized(t) for t in candidate["tracks"]
+        ]
     if mode == "strict":
         if wanted.get("format") == "mixed" or candidate.get("format") == "mixed":
             return None
         if not comparisons.get("format") or False in comparisons.values():
             return None
         # Exact track sequence plus a further edition signal, or catalogue number.
-        if not (comparisons.get("catno") or
-                (comparisons.get("tracks") and any(comparisons.get(k) for k in ("year", "label")))):
+        if not (
+            comparisons.get("catno")
+            or (
+                comparisons.get("tracks")
+                and any(comparisons.get(k) for k in ("year", "label"))
+            )
+        ):
             return None
-    return sum(weight if comparisons.get(k) else -weight if k in comparisons else 0
-               for k, weight in (("format", 4), ("discs", 3), ("tracks", 6),
-                                 ("track_count", 2), ("year", 2), ("label", 2), ("catno", 6)))
+    return sum(
+        weight if comparisons.get(k) else -weight if k in comparisons else 0
+        for k, weight in (
+            ("format", 4),
+            ("discs", 3),
+            ("tracks", 6),
+            ("track_count", 2),
+            ("year", 2),
+            ("label", 2),
+            ("catno", 6),
+        )
+    )
 
 
 def choose_candidate(wanted, candidates, mode):
-    scored = [(score, candidate) for candidate in candidates
-              if (score := match_score(wanted, candidate, mode)) is not None]
+    scored = [
+        (score, candidate)
+        for candidate in candidates
+        if (score := match_score(wanted, candidate, mode)) is not None
+    ]
     if not scored:
         return None
     best = max(score for score, _ in scored)

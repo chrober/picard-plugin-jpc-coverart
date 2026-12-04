@@ -1,4 +1,5 @@
 """JPC Cover Art provider for the Picard 3 plugin API."""
+
 from collections import OrderedDict
 from itertools import count
 from time import monotonic
@@ -9,8 +10,16 @@ from picard.plugin3.api import CoverArtImage, CoverArtProvider
 from picard.util.imageinfo import IdentificationError, identify
 
 from .barcode import DEFAULT_IMAGE_WIDTH, WIDTH_OPTION, cover_urls, normalize_barcode
-from .lookup import (DEFAULTS, MODES, choose_candidate, parse_product, relationship_urls,
-                     release_facts, search_results, search_url)
+from .lookup import (
+    DEFAULTS,
+    MODES,
+    choose_candidate,
+    parse_product,
+    relationship_urls,
+    release_facts,
+    search_results,
+    search_url,
+)
 from .options import JPCOptions
 
 _CACHE = OrderedDict()
@@ -37,9 +46,14 @@ def filter_jpc_image(api, data, image_info, album, image):
     """Repair Picard 3.0.5 preloaded-image metadata and filter only JPC art."""
     if not isinstance(image, JPCCoverArtImage):
         return True
-    if api.plugin_config["square_only"] and not _square(image_info.width, image_info.height):
-        api.logger.debug("JPC rejected non-square cover: %s x %s",
-                         image_info.width, image_info.height)
+    if api.plugin_config["square_only"] and not _square(
+        image_info.width, image_info.height
+    ):
+        api.logger.debug(
+            "JPC rejected non-square cover: %s x %s",
+            image_info.width,
+            image_info.height,
+        )
         return False
 
     # Picard 3.0.5 reconstructs ImageInfo for preloaded CoverArtImage data
@@ -73,9 +87,16 @@ class JPCProvider(CoverArtProvider):
         return getattr(self, "release", None) or {}
 
     def _methods(self):
-        return (self._setting("barcode_lookup") and normalize_barcode(self.metadata.get("barcode")),
-                relationship_urls(self._release()) if self._setting("url_lookup") else [],
-                bool(self._setting("search_lookup") and self.metadata.get("albumartist") and self.metadata.get("album")))
+        return (
+            self._setting("barcode_lookup")
+            and normalize_barcode(self.metadata.get("barcode")),
+            relationship_urls(self._release()) if self._setting("url_lookup") else [],
+            bool(
+                self._setting("search_lookup")
+                and self.metadata.get("albumartist")
+                and self.metadata.get("album")
+            ),
+        )
 
     def enabled(self):
         return super().enabled() and any(self._methods())
@@ -84,7 +105,11 @@ class JPCProvider(CoverArtProvider):
         return self.album.tagger.albums.get(self.album.id) is self.album
 
     def queue_images(self):
-        if not self._album_present() or self.coverart.front_image_found or monotonic() < _COOLDOWN_UNTIL:
+        if (
+            not self._album_present()
+            or self.coverart.front_image_found
+            or monotonic() < _COOLDOWN_UNTIL
+        ):
             return self.QueueState.FINISHED
         barcode, relations, search = self._methods()
         if not (barcode or relations or search):
@@ -133,7 +158,11 @@ class JPCProvider(CoverArtProvider):
     def _can_continue(self):
         if self._done:
             return False
-        if not self._album_present() or self.coverart.front_image_found or monotonic() < _COOLDOWN_UNTIL:
+        if (
+            not self._album_present()
+            or self.coverart.front_image_found
+            or monotonic() < _COOLDOWN_UNTIL
+        ):
             self._finish()
             return False
         return True
@@ -181,7 +210,11 @@ class JPCProvider(CoverArtProvider):
                     return
                 if not self._can_continue():
                     return
-                status = self.api.web_service.http_response_code(http) if http is not None else 0
+                status = (
+                    self.api.web_service.http_response_code(http)
+                    if http is not None
+                    else 0
+                )
                 if status in (401, 403, 429, 503):
                     if status in (429, 503):
                         _COOLDOWN_UNTIL = max(_COOLDOWN_UNTIL, monotonic() + 60)
@@ -189,7 +222,9 @@ class JPCProvider(CoverArtProvider):
                     self._finish()
                     return
                 limit = MAX_HTML_BYTES if cache else MAX_IMAGE_BYTES
-                payload = bytes(data) if not error and data and len(data) <= limit else None
+                payload = (
+                    bytes(data) if not error and data and len(data) <= limit else None
+                )
                 if cache and payload:
                     payload = payload.decode("utf-8", errors="replace")
                     _CACHE[url] = payload
@@ -218,7 +253,9 @@ class JPCProvider(CoverArtProvider):
 
         def start_request():
             nonlocal pending
-            pending = self.api.web_service.download_url(url=url, handler=settle, priority=True)
+            pending = self.api.web_service.download_url(
+                url=url, handler=settle, priority=True
+            )
             return pending
 
         self._cancel_request = lambda: settle(cancel=True, abort=True)
@@ -235,6 +272,7 @@ class JPCProvider(CoverArtProvider):
 
     def _try_images(self, urls, otherwise):
         pending = iter(urls)
+
         def advance():
             if not self._can_continue():
                 return
@@ -248,24 +286,38 @@ class JPCProvider(CoverArtProvider):
                 if data and len(data) >= 1000:
                     try:
                         info = identify(data)
-                        if not (100 <= info.width and 100 <= info.height
-                                and info.width * info.height <= MAX_IMAGE_PIXELS):
-                            self.api.logger.debug("JPC rejected image dimensions: %s x %s", info.width, info.height)
+                        if not (
+                            100 <= info.width
+                            and 100 <= info.height
+                            and info.width * info.height <= MAX_IMAGE_PIXELS
+                        ):
+                            self.api.logger.debug(
+                                "JPC rejected image dimensions: %s x %s",
+                                info.width,
+                                info.height,
+                            )
                             advance()
                             return
-                        image = JPCCoverArtImage(url=url, data=data, types=["front"], is_front=True)
+                        image = JPCCoverArtImage(
+                            url=url, data=data, types=["front"], is_front=True
+                        )
                     except Exception:
                         self.api.logger.debug("JPC rejected image %s", url)
                     else:
                         if self.square_only and not _square(image.width, image.height):
-                            self.api.logger.debug("JPC rejected non-square cover: %s x %s",
-                                                  image.width, image.height)
+                            self.api.logger.debug(
+                                "JPC rejected non-square cover: %s x %s",
+                                image.width,
+                                image.height,
+                            )
                         else:
                             self.queue_put(image)
                             self._finish()
                             return
                 advance()
+
             self._request(url, received)
+
         advance()
 
     def _next_relation(self):
@@ -279,10 +331,16 @@ class JPCProvider(CoverArtProvider):
 
         def received(html):
             product = parse_product(html, url) if html else None
-            if product and (not self._wanted["barcode"] or product["barcode"] == self._wanted["barcode"]):
-                self._try_images(cover_urls(product["barcode"], self.width), self._next_relation)
+            if product and (
+                not self._wanted["barcode"]
+                or product["barcode"] == self._wanted["barcode"]
+            ):
+                self._try_images(
+                    cover_urls(product["barcode"], self.width), self._next_relation
+                )
             else:
                 self._next_relation()
+
         self._request(url, received, cache=True)
 
     def _start_search(self):
@@ -296,15 +354,22 @@ class JPCProvider(CoverArtProvider):
             self._products = iter(search_results(html) if html else [])
             self._candidates = []
             self._next_product()
+
         self._request(url, received, cache=True)
 
     def _next_product(self):
         url = next(self._products, None)
         if not url:
             candidate = choose_candidate(self._wanted, self._candidates, self._mode)
-            self.api.logger.debug("JPC %s matching result: %s", self._mode, candidate["url"] if candidate else "none")
+            self.api.logger.debug(
+                "JPC %s matching result: %s",
+                self._mode,
+                candidate["url"] if candidate else "none",
+            )
             if candidate:
-                self._try_images(cover_urls(candidate["barcode"], self.width), self._finish)
+                self._try_images(
+                    cover_urls(candidate["barcode"], self.width), self._finish
+                )
             else:
                 self._finish()
             return
@@ -314,6 +379,7 @@ class JPCProvider(CoverArtProvider):
             if candidate:
                 self._candidates.append(candidate)
             self._next_product()
+
         self._request(url, received, cache=True)
 
 

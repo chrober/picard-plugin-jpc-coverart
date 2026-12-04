@@ -10,7 +10,9 @@ WIDTH_OPTION = "image_width"
 
 def normalize_width(value):
     """Use a supported width, or restore the default for invalid settings."""
-    return value if type(value) is int and value in IMAGE_WIDTHS else DEFAULT_IMAGE_WIDTH
+    return (
+        value if type(value) is int and value in IMAGE_WIDTHS else DEFAULT_IMAGE_WIDTH
+    )
 
 
 def normalize_barcode(value):
@@ -22,8 +24,10 @@ def normalize_barcode(value):
         return None
     if not any(digit != "0" for digit in barcode):
         return None
-    total = sum(int(digit) * (1 if index % 2 == 0 else 3)
-                for index, digit in enumerate(reversed(barcode)))
+    total = sum(
+        int(digit) * (1 if index % 2 == 0 else 3)
+        for index, digit in enumerate(reversed(barcode))
+    )
     if total % 10:
         return None
     return barcode.zfill(13)
@@ -34,7 +38,9 @@ def cover_url(value, width=DEFAULT_IMAGE_WIDTH):
     barcode = normalize_barcode(value)
     if barcode is None:
         return None
-    return f"https://media1.jpc.de/image/w{normalize_width(width)}/front/0/{barcode}.jpg"
+    return (
+        f"https://media1.jpc.de/image/w{normalize_width(width)}/front/0/{barcode}.jpg"
+    )
 
 
 def cover_urls(value, width=DEFAULT_IMAGE_WIDTH):
@@ -43,4 +49,6 @@ def cover_urls(value, width=DEFAULT_IMAGE_WIDTH):
     if barcode is None:
         return []
     maximum = normalize_width(width)
-    return [cover_url(barcode, size) for size in reversed(IMAGE_WIDTHS) if size <= maximum]
+    return [
+        cover_url(barcode, size) for size in reversed(IMAGE_WIDTHS) if size <= maximum
+    ]

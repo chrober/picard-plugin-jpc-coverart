@@ -1,4 +1,5 @@
 """Check plugin manifest and UI translation coverage without Picard."""
+
 import ast
 from pathlib import Path
 import tomllib
@@ -23,7 +24,11 @@ class MetadataTests(unittest.TestCase):
         tree = ast.parse((ROOT / "options.py").read_text(encoding="utf-8"))
         expected = {}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "tr":
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "tr"
+            ):
                 key, source = (ast.literal_eval(arg) for arg in node.args[:2])
                 expected[key] = source
         self.assertTrue(expected)
