@@ -1,0 +1,109 @@
+# Final acceptance plan for v0.3.0
+
+Test the current main branch. Record the installed Picard version, tested
+plugin revision if available, settings, release MBID, outcome and relevant
+sanitized log lines. The public author is Christoph O'Bermair.
+
+The three lookup methods, positive strict matching, rectangular rejection,
+missing-image fallback, search category filtering, queued cancellation and
+provider interoperability already have manual evidence in TEST_REPORT.md.
+Do not repeat the whole test matrix unless runtime code changes.
+
+## 1. Settings and persistence (no JPC traffic required)
+
+- Update the plugin from main, restart Picard, and inspect its information.
+- In Options > Cover Art > JPC set width 1200, square-only on, barcode and
+  relationship lookup off, search on and relaxed matching. Save, reopen,
+  restart Picard and verify all values persisted.
+- Switch search off: the matching dropdown should be disabled; save and
+  reopen. With all three methods off, JPC should not make requests when an
+  album is reloaded (other providers may run).
+- Use Picard's restore-defaults control for the JPC options page, if offered:
+  width 2400, square-only off, all three methods on, strict matching.
+- Inspect the JPC options in English and German after changing Picard's
+  language as needed. Verify readable labels, no grayed-out page, no errors.
+  Restore the preferred language.
+
+## 2. Image sizes and local saving
+
+Temporarily put JPC first and disable other cover art providers for isolated
+positive/negative checks. Use disposable copies of local audio files for
+any actual saving test. Clear or reload album results between attempts.
+
+- Strange Kind of Women – Made In Germany I: Live, CD
+  (0148cb95-6a59-4281-8964-c487bd0e3a74, EAN 0710347134121):
+  barcode only, width 600, then 1200. Confirm the respective requested
+  /w600/ and /w1200/ URLs and accepted cover. Width 2400 already passed.
+  Picard's post-processing may change the final dimensions.
+- Yann Tiersen – EUSA (EAN 5051083108171): barcode only, width 2400,
+  square-only off. Use the same edition as the prior rectangular test.
+  Expected: rectangular image accepted and processed without missing
+  format information. If no longer available, record the changed response.
+- Save one disposable tagged file with a valid cover and reload it without
+  fetching a new cover; verify the embedded artwork. Verify cover.jpg if
+  external image saving is enabled. Do not overwrite the original library
+  or upload artwork to a public service.
+- A successful smaller-size fallback remains an offline-tested case unless
+  a naturally occurring missing-large/available-small example is found.
+
+## 3. Search matching
+
+For all search checks: barcode and relationship lookup off, search on,
+square-only off, width 600. Disable other providers to isolate JPC.
+
+- Find a real MusicBrainz release with an absent barcode and a same-format
+  JPC listing with identical artist/title. Try strict; if sufficient edition
+  evidence is present it should succeed. A negative result due to missing
+  evidence is not a failure. Do not edit MusicBrainz or remove a valid barcode
+  just to fabricate a test case.
+- For relaxed matching, use a real edition with identical normalized artist
+  and title, same or unknown format, no known conflicting barcode, and a
+  differing year/label/track count or insufficient strict evidence. Run strict
+  first, then relaxed on the same release. Inspect the logged rejection and
+  eligible score, and visually verify the selected image. Relaxed still
+  rejects known barcode and format conflicts. A tied best score remains
+  ambiguous.
+- For cross-edition group matching, select a real Digital Media release for
+  an album with a matching artist/title CD product at JPC. Try strict then
+  group. Strict must reject the CD if the formats differ; group may select it.
+  Verify artwork visually. Group matching is not a MusicBrainz ID lookup.
+- The known Strange Kind of Women CD is a useful positive control but it
+  has a barcode and cannot prove barcode-free or cross-edition matching.
+  Exact suitable editions for the above positive search cases remain to be
+  identified. Record unavailable or unsuitable fixtures as not tested,
+  not as passed.
+
+## 4. Lifecycle and fallback
+
+- With search-only enabled and cache cleared by restarting Picard, load a
+  known search release and reload the same album while a JPC request is
+  pending, if Picard allows it. Check final artwork, task completion, absence
+  of unknown-task warnings and no stuck queue. If Picard refuses the reload
+  or the lookup finishes first, the scenario was not exercised.
+- Disable the JPC plugin while a search is pending, if supported by the UI.
+  Check that the lookup stops and Picard remains responsive, with no late
+  JPC artwork assignment. If it cannot be exercised, record that limitation.
+- With all lookup methods restored, JPC first and other providers enabled,
+  load a small group of previously tested albums including Abigor – Opus IV.
+  Confirm each queued JPC image is processed or explicitly rejected, and
+  each album finishes. Watch for the earlier unreproduced processing omission.
+- Restore normal provider ordering and verify an earlier successful front
+  provider prevents a JPC lookup.
+
+Do not intentionally provoke server throttling, send bulk requests, or
+simulate a server outage against the live service. Timeouts, cooldowns and
+unavailable responses can be verified using controlled offline tests.
+Actual placeholder behavior and active transfer cancellation are not yet
+confirmed by live evidence.
+
+## 5. Release gates outside Picard
+
+- Review current terms and robots rules for each relevant host, including
+  media1.jpc.de. Record HTTP status and redirect destination if any. A
+  missing robots file is distinct from a prohibition or transient failure.
+  No express permission is requested or assumed.
+- Personally review the source and verify the tested behavior. See
+  RELEASE_CHECKLIST.md and the MetaBrainz AI-use policy.
+- Resolve failures or explicitly assess remaining unexercised cases before
+  declaring stable acceptance. Only then create v0.3.0 and prepare registry
+  submission. No separate RC tag is necessary.

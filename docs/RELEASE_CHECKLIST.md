@@ -2,18 +2,21 @@
 
 Target: a stable, personally reviewed Picard 3 plugin, registered as a community plugin using semantic version tags.
 
-## Release candidate preparation
+## Stable release preparation
 
 - [x] Freeze the runtime code at development version 0.2.6 (commit 07fbade).
 - [x] Record live tests of barcode, relationship and strict artist/album lookups, including provider fallback and album removal.
 - [x] Record the successful regression of the search category filter.
 - [x] Verify the 0.2.6 CI run: 52 tests, Ruff lint/format and official manifest validation.
 - [x] Prepare release notes and document the outstanding checks.
-- [ ] Verify CI on the final candidate commit.
-- [ ] Review and tag the candidate as `v0.3.0-rc.1`.
+- [x] Set the public author name to Christoph O'Bermair; retain chrober as maintainer identifier.
+- [x] Prepare the [focused manual test plan](FINAL_TEST_PLAN.md).
+- [ ] Verify CI on the final release commit.
+- [ ] Complete the remaining release gates below before tagging `v0.3.0`.
 
-The candidate is for limited testing, not a stable release or registry submission.
-Do not interpret the AI-assisted source review as the maintainer's personal review.
+Final acceptance is performed on main; no separate release candidate tag is
+planned. Do not interpret the AI-assisted source review as the maintainer's
+personal review.
 
 ## Before a stable release or registry submission
 
@@ -30,7 +33,7 @@ Do not interpret the AI-assisted source review as the maintainer's personal revi
 ## Manual acceptance matrix
 
 Record Picard version, OS, commit, test release/MBID, expected and actual result.
-See [TEST_REPORT.md](TEST_REPORT.md) for the initial live test results. Re-test changed behavior on the current development version.
+See [TEST_REPORT.md](TEST_REPORT.md) for completed live tests and [FINAL_TEST_PLAN.md](FINAL_TEST_PLAN.md) for the remaining focused tests.
 
 | Case | Expected |
 | --- | --- |

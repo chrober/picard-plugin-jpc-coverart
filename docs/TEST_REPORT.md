@@ -57,7 +57,7 @@ changes were partially verified in the following 0.2.5 tests.
 - Multi-album run: 117 audio files, 13 releases, 35/35 registered JPC tasks completed. Seven JPC covers and five covers from subsequent providers were assigned to metadata; one JPC image (Abigor – Opus IV) was queued but no subsequent processing or metadata assignment was logged.
 - Square-only optimization: four rectangular covers (Ablaze in Hatred – The Quietude Plains; Abscess – Tormented; Agathodaimon – Blacken the Angel; Agathodaimon – Chapter III) each required only one image request before search. Eight smaller-size requests were avoided relative to the previous strategy.
 - Matching diagnostics: five searches, two with no product links and three with six product links each. Fifteen candidates rejected for artist mismatch or missing artist, three without usable product metadata. No search match in this run.
-- Isolated retest of [Abigor – Opus IV](https://musicbrainz.org/release/1fd20c29-8234-418b-9efe-ce1e8e14f8b6): cached 394904-byte JPEG, 2400 × 2400; processed to 800 × 800 and assigned to metadata. The earlier omission did not reproduce. Cause remains unknown; monitor during RC testing rather than assume a fix.
+- Isolated retest of [Abigor – Opus IV](https://musicbrainz.org/release/1fd20c29-8234-418b-9efe-ce1e8e14f8b6): cached 394904-byte JPEG, 2400 × 2400; processed to 800 × 800 and assigned to metadata. The earlier omission did not reproduce. Cause remains unknown; monitor during final acceptance rather than assume a fix.
 - Two barcode-free Aethernaeum releases ([Wanderungen durch den Daemmerwald](https://musicbrainz.org/release/0ffbda6e-4c1b-444f-bcd3-2a79dfa280bf), [Zwischen zwei Welten](https://musicbrainz.org/release/9013f09d-2783-47d2-9b4c-e114231bcba0)): twelve candidate pages (eleven books, one movie), all rejected for missing usable music metadata. Both lookups continued successfully to other providers. All twelve product pages were served from the plugin's HTML cache; this test does not demonstrate twelve live product requests.
 
 ## Version 0.2.6 follow-up (2026-12-04)
@@ -68,10 +68,11 @@ changes were partially verified in the following 0.2.5 tests.
 - All eight registered JPC request tasks in the final three-release run completed. The two Aethernaeum searches used cached HTML and continued to the next provider.
 - CI on [07fbade](https://github.com/chrober/picard-plugin-jpc-coverart/commit/07fbade9663fcac0d09f990ecb6401e018e318a5): [52 tests, compilation, Ruff lint and formatting, official registry manifest validation passed](https://github.com/chrober/picard-plugin-jpc-coverart/actions/runs/47348296332).
 
-## Release candidate scope
+## Final acceptance scope
 
-The runtime code is frozen at 0.2.6 for v0.3.0-rc.1 preparation. The live checks
-above support a limited RC test phase, not full stable-release acceptance.
+The runtime code is frozen at 0.2.6 for v0.3.0 preparation. Final acceptance is
+performed on main without a separate RC tag. The live checks above do not yet
+constitute full stable-release acceptance. See [FINAL_TEST_PLAN.md](FINAL_TEST_PLAN.md).
 The precise installed Picard patch version and exact installed plugin revision
 remain unrecorded in the supplied logs.
 
@@ -87,6 +88,6 @@ a reload; this has not been demonstrated in the logs and no fix is claimed.
 Check for stale assignments, unknown-task completion warnings and queue stalls.
 Do not assume the earlier Opus IV processing omission shares this cause.
 
-No further search-ranking changes are planned for this candidate. The remaining
+No further search-ranking changes are planned for this release. The remaining
 manual checks listed above and the maintainer's personal review remain open.
 The maintainer has elected not to request express JPC permission. No such permission has been obtained; see [third-party usage notes](THIRD_PARTY_USAGE.md).
