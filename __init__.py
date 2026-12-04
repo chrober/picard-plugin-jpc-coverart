@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from itertools import count
 
+from PyQt6.QtCore import QTimer
 from picard.plugin3.api import CoverArtImage, CoverArtProvider
 
 from .barcode import DEFAULT_IMAGE_WIDTH, WIDTH_OPTION, cover_urls, normalize_barcode
@@ -55,13 +56,13 @@ class JPCProvider(CoverArtProvider):
         self._mode = self._setting("matching")
         if self._mode not in MODES:
             self._mode = "strict"
-        self._try_images(cover_urls(barcode, self.width), self._next_relation)
+        QTimer.singleShot(0, lambda: self._try_images(cover_urls(barcode, self.width), self._next_relation))
         return self.QueueState.WAIT
 
     def _finish(self):
         if not self._done:
             self._done = True
-            self.next_in_queue()
+            QTimer.singleShot(0, self.next_in_queue)
 
     def _request(self, url, callback, cache=False):
         if cache and url in _CACHE:
@@ -79,8 +80,8 @@ class JPCProvider(CoverArtProvider):
                         _CACHE.popitem(last=False)
                     payload = _CACHE[url]
                 callback(payload)
-            except Exception:
-                self.api.logger.exception("JPC lookup failed")
+            except Exception as exc:
+                self.api.logger.error("JPC lookup failed: %s", exc)
                 self._finish()
             finally:
                 self.api.complete_album_task(self.album, task)
@@ -89,8 +90,8 @@ class JPCProvider(CoverArtProvider):
             self.api.add_album_task(self.album, task, "JPC cover art lookup",
                 request_factory=lambda: self.api.web_service.download_url(
                     url=url, handler=received, priority=True))
-        except Exception:
-            self.api.logger.exception("JPC request could not be started")
+        except Exception as exc:
+            self.api.logger.error("JPC request could not be started: %s", exc)
             self._finish()
 
     def _try_images(self, urls, otherwise):

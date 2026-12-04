@@ -1,5 +1,7 @@
 """Offline checks with a minimal fake Picard provider API."""
 import importlib.util
+import json
+from collections import deque
 from enum import Enum
 from pathlib import Path
 import sys
@@ -92,6 +94,8 @@ class CoverArtProvider:
         self.metadata = coverart.metadata
         self.queued = []
         self.finished = 0
+        self.album = object()
+        self.release = {}
 
     def enabled(self):
         return not self.coverart.front_image_found
@@ -110,12 +114,15 @@ api.ProviderOptions = ProviderOptions
 qt = types.ModuleType("PyQt6.QtWidgets")
 qt.QComboBox = ComboBox
 qt.QCheckBox = CheckBox
+callbacks = deque()
+qtcore = types.ModuleType("PyQt6.QtCore")
+qtcore.QTimer = types.SimpleNamespace(singleShot=lambda delay, callback: callbacks.append(callback))
 qt.QFormLayout = qt.QLabel = qt.QVBoxLayout = Widget
 spec = importlib.util.spec_from_file_location(
     "jpc_test_plugin", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
 )
 plugin = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, spec.name: plugin}):
+with patch.dict(sys.modules, {"picard.plugin3.api": api, "PyQt6.QtWidgets": qt, "PyQt6.QtCore": qtcore, spec.name: plugin}):
     spec.loader.exec_module(plugin)
 
 
@@ -247,6 +254,127 @@ class Tests(unittest.TestCase):
         config["image_width"] = "invalid"
         page.load()
         self.assertEqual(page.image_width.currentData(), 2400)
+
+PRODUCT = {"@type":"Product","sku":12922508,"name":"Made In Germany I: Live","gtin":"0710347134121","category":"CD","image":"https://media1.jpc.de/image/w600/front/0/0710347134121.jpg","subjectOf":{"@type":"MusicAlbum","name":"Made In Germany I: Live","datePublished":"2026-12-04T09:46:48+01:00","byArtist":[{"name":"Strange Kind Of Women"}],"numTracks":9,"track":[{"name":"Purplebound","position":1},{"name":"Highway Star","position":2},{"name":"Perfect Strangers","position":3},{"name":"Strange Kind Of Woman","position":4},{"name":"Speed King","position":5},{"name":"Never Before","position":6},{"name":"Mistreated","position":7},{"name":"Black Night","position":8},{"name":"Into The Fire","position":9}]}}
+PRODUCT_URL = "https://www.jpc.de/jpcng/poprock/detail/-/art/strange-kind-of-women-made-in-germany-i-live/hnum/12922508"
+
+
+def product_html():
+    return '<script type="application/ld+json">' + json.dumps(PRODUCT) + '</script><div>Label:</div><div>Ruf</div>'
+
+
+class LookupTests(unittest.TestCase):
+    def setUp(self):
+        callbacks.clear()
+        plugin._CACHE.clear()
+
+    def wanted(self):
+        return dict(artist="Strange Kind Of Women", title="Made In Germany I: Live",
+                    format="cd", discs=1, year="2026", label="Ruf", catno="",
+                    tracks=[t["name"] for t in PRODUCT["subjectOf"]["track"]],
+                    track_count=9, barcode=None)
+
+    def test_product_and_matching(self):
+        candidate = plugin.parse_product(product_html(), PRODUCT_URL)
+        self.assertEqual(candidate["barcode"], "0710347134121")
+        self.assertIsNotNone(plugin.choose_candidate(self.wanted(), [candidate], "strict"))
+        wrong = dict(candidate, format="vinyl")
+        self.assertIsNone(plugin.choose_candidate(self.wanted(), [wrong], "strict"))
+        self.assertIsNone(plugin.choose_candidate(self.wanted(), [wrong], "relaxed"))
+        self.assertEqual(plugin.choose_candidate(self.wanted(), [wrong], "group"), wrong)
+        ambiguous = dict(candidate, barcode="999")
+        self.assertIsNone(plugin.choose_candidate(self.wanted(), [candidate, ambiguous], "strict"))
+
+    def test_search_links_and_variant_identity(self):
+        html = f'<a href="{PRODUCT_URL}">CD</a><a href="{PRODUCT_URL}?foo=1">duplicate</a><a href="https://evil.example/hnum/42">wrong</a>'
+        self.assertEqual(plugin.search_results(html), [PRODUCT_URL])
+        self.assertIsNone(plugin.parse_product(product_html(), PRODUCT_URL.replace("12922508", "12922487")))
+
+    def async_provider(self, barcode=None, relationship=False, search=False, responses=None):
+        provider = Tests().provider(barcode)
+        provider.metadata.update(albumartist="Strange Kind Of Women", album="Made In Germany I: Live",
+                                 media="CD", date="2026", label="Ruf")
+        provider.release = {"media": [{"format": "CD", "tracks": [{"title": t["name"]}
+                             for t in PRODUCT["subjectOf"]["track"]]}], "date": "2026"}
+        if relationship:
+            provider.release["relations"] = [{"target-type": "url", "url": {"resource": PRODUCT_URL}}]
+        config = provider.api.plugin_config
+        for key, default in plugin.DEFAULTS.items():
+            config.register_option(key, default)
+        config["search_lookup"] = search
+        requests, active = [], set()
+        responses = responses or {}
+        def download_url(url, handler, priority):
+            requests.append(url)
+            data = responses.get(url)
+            callbacks.append(lambda: handler(data, None, 0 if data else 1))
+        def add_task(album, task, description, request_factory):
+            active.add(task)
+            request_factory()
+        def complete_task(album, task):
+            active.remove(task)
+        provider.api = types.SimpleNamespace(plugin_config=config,
+            web_service=types.SimpleNamespace(download_url=download_url),
+            add_album_task=add_task, complete_album_task=complete_task,
+            logger=types.SimpleNamespace(debug=lambda *a: None, error=lambda *a: None))
+        self.assertTrue(provider.enabled())
+        self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.WAIT)
+        self.assertEqual(requests, [])
+        while callbacks:
+            callbacks.popleft()()
+        self.assertEqual(provider.finished, 1)
+        self.assertFalse(active)
+        return provider, requests
+
+    def test_no_barcode_relationship_lookup(self):
+        image = plugin.cover_urls("0710347134121")[0]
+        provider, requests = self.async_provider(relationship=True,
+            responses={PRODUCT_URL: product_html().encode(), image: b"x" * 1500})
+        self.assertEqual(requests, [PRODUCT_URL, image])
+        self.assertEqual(provider.queued[0].url, image)
+
+    def test_no_barcode_search_lookup(self):
+        image = plugin.cover_urls("0710347134121")[0]
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        provider, requests = self.async_provider(search=True,
+            responses={query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
+                       PRODUCT_URL: product_html().encode(), image: b"x" * 1500})
+        self.assertEqual(requests, [query, PRODUCT_URL, image])
+        self.assertEqual(provider.queued[0].url, image)
+
+    def test_barcode_success_skips_search_and_relationship(self):
+        image = plugin.cover_urls("0710347134121")[0]
+        provider, requests = self.async_provider(barcode="0710347134121", relationship=True,
+            search=True, responses={image: b"x" * 1500})
+        self.assertEqual(requests, [image])
+        self.assertEqual(len(provider.queued), 1)
+
+    def test_failed_barcode_tries_relationship_then_search(self):
+        urls = plugin.cover_urls("0710347134121")
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        provider, requests = self.async_provider(barcode="0710347134121", relationship=True,
+            search=True, responses={})
+        self.assertEqual(requests, urls + [PRODUCT_URL, query])
+        self.assertEqual(provider.queued, [])
+
+    def test_lookup_settings_persist(self):
+        config = PluginConfig()
+        config.register_option("image_width", 2400)
+        for key, default in plugin.DEFAULTS.items():
+            config.register_option(key, default)
+        page = plugin.JPCOptions()
+        page.api = types.SimpleNamespace(plugin_config=config)
+        page.load()
+        self.assertTrue(page.search_lookup.isChecked())
+        page.search_lookup.setChecked(False)
+        page.matching.setCurrentIndex(page.matching.findData("group"))
+        page.save()
+        reopened = plugin.JPCOptions()
+        reopened.api = page.api
+        reopened.load()
+        self.assertFalse(reopened.search_lookup.isChecked())
+        self.assertFalse(reopened.matching.enabled)
+        self.assertEqual(reopened.matching.currentData(), "group")
 
 
 if __name__ == "__main__":

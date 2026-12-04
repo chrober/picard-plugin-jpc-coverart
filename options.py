@@ -47,7 +47,9 @@ class JPCOptions(ProviderOptions):
         match_form.addRow("Search matching:", self.matching)
         layout.addLayout(match_form)
         self.search_lookup.toggled.connect(self.matching.setEnabled)
-        layout.addWidget(QLabel("Strict requires edition evidence; relaxed allows some metadata differences; release group may use another edition.", self))
+        match_hint = QLabel("Strict requires edition evidence; relaxed allows some metadata differences; release group may use another edition.", self)
+        match_hint.setWordWrap(True)
+        layout.addWidget(match_hint)
         layout.addStretch()
 
     def load(self):

@@ -3,9 +3,9 @@ from html.parser import HTMLParser
 import json
 import re
 import unicodedata
-from urllib.parse import quote_plus, urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
-from .barcode import cover_urls, normalize_barcode
+from .barcode import normalize_barcode
 
 BASE = "https://www.jpc.de"
 MAX_PRODUCTS = 6
@@ -42,7 +42,7 @@ def relationship_urls(release):
 
 
 def search_url(artist, title):
-    return BASE + "/s/" + quote_plus(f"{artist} {title}") + "?searchtype=stichw"
+    return BASE + "/s/" + quote(f"{artist} {title}", safe="") + "?searchtype=stichw"
 
 
 class Page(HTMLParser):
@@ -145,7 +145,7 @@ def parse_product(html, url):
             return dict(url=url, title=album.get("name") or node.get("name"),
                         artist=" & ".join(artists), barcode=barcode or image_code,
                         format=format_key(category), discs=count, tracks=tracks,
-                        track_count=album.get("numTracks"), year=year[0] if year else "",
+                        track_count=album.get("numTracks") or len(tracks) or None, year=year[0] if year else "",
                         label=field(text, "Label"), catno=field(text, "Katalognummer"))
     return None
 
@@ -154,7 +154,6 @@ def release_facts(metadata, release):
     release = release or {}
     media = release.get("media") or []
     formats = {format_key(m.get("format")) for m in media}
-    formats.discard("")
     tracks = [t.get("title") or (t.get("recording") or {}).get("title") or ""
               for m in media for t in m.get("tracks", [])]
     labels = release.get("label-info") or []
