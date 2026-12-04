@@ -13,7 +13,7 @@ Configure under **Options > Cover Art > JPC**. Internet access is required; no J
 api = ["3.0"]
 interfaces = ["qt-gui"]
 categories = ["coverart"]
-authors = ["chrober"]
+authors = ["Christoph O'Bermair"]
 maintainers = ["chrober"]
 license = "GPL-2.0-or-later"
 license_url = "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html"
