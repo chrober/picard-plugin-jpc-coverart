@@ -3,6 +3,16 @@
 import re
 
 
+IMAGE_WIDTHS = (600, 1200, 2400)
+DEFAULT_IMAGE_WIDTH = 2400
+WIDTH_OPTION = "image_width"
+
+
+def normalize_width(value):
+    """Use a supported width, or restore the default for invalid settings."""
+    return value if type(value) is int and value in IMAGE_WIDTHS else DEFAULT_IMAGE_WIDTH
+
+
 def normalize_barcode(value):
     """Validate EAN-13 or UPC-A and preserve/pad leading zeroes."""
     if not isinstance(value, str):
@@ -19,9 +29,9 @@ def normalize_barcode(value):
     return barcode.zfill(13)
 
 
-def cover_url(value):
-    """Build a candidate URL using JPC's observed w2400/front/0 pattern."""
+def cover_url(value, width=DEFAULT_IMAGE_WIDTH):
+    """Build a candidate URL using JPC's observed w{width}/front/0 pattern."""
     barcode = normalize_barcode(value)
     if barcode is None:
         return None
-    return f"https://media1.jpc.de/image/w2400/front/0/{barcode}.jpg"
+    return f"https://media1.jpc.de/image/w{normalize_width(width)}/front/0/{barcode}.jpg"
