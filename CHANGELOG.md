@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0-rc.1 (prepared; not yet tagged)
+## 0.3.0-rc.1
 
 First proposed release candidate of JPC Cover Art for MusicBrainz Picard 3.
 Consolidates the development work through 0.2.6. Intended for limited testing,
