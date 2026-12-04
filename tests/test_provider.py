@@ -50,8 +50,23 @@ class ComboBox:
     def setCurrentIndex(self, index):
         self.index = index
 
+    def setEnabled(self, enabled):
+        self.enabled = enabled
+
     def currentData(self):
         return self.items[self.index][1] if self.index >= 0 else None
+
+
+class CheckBox:
+    def __init__(self, *args):
+        self.checked = False
+        self.toggled = types.SimpleNamespace(connect=lambda callback: None)
+
+    def setChecked(self, value):
+        self.checked = value
+
+    def isChecked(self):
+        return self.checked
 
 
 class Widget:
@@ -70,14 +85,19 @@ class CoverArtImage:
 class CoverArtProvider:
     class QueueState(Enum):
         FINISHED = 1
+        WAIT = 2
 
     def __init__(self, coverart):
         self.coverart = coverart
         self.metadata = coverart.metadata
         self.queued = []
+        self.finished = 0
 
     def enabled(self):
         return not self.coverart.front_image_found
+
+    def next_in_queue(self):
+        self.finished += 1
 
     def queue_put(self, image):
         self.queued.append(image)
@@ -89,6 +109,7 @@ api.CoverArtProvider = CoverArtProvider
 api.ProviderOptions = ProviderOptions
 qt = types.ModuleType("PyQt6.QtWidgets")
 qt.QComboBox = ComboBox
+qt.QCheckBox = CheckBox
 qt.QFormLayout = qt.QLabel = qt.QVBoxLayout = Widget
 spec = importlib.util.spec_from_file_location(
     "jpc_test_plugin", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]

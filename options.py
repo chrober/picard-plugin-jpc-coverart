@@ -1,15 +1,19 @@
 """Native Cover Art > JPC settings page."""
 
-from PyQt6.QtWidgets import QComboBox, QFormLayout, QLabel, QVBoxLayout
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QVBoxLayout
 from picard.plugin3.api import ProviderOptions
 
 from .barcode import IMAGE_WIDTHS, WIDTH_OPTION, normalize_width
 
 
+from .lookup import DEFAULTS, MODES
+
+
 class JPCOptions(ProviderOptions):
     NAME = "provider_jpc"
     TITLE = "JPC"
-    OPTIONS = {WIDTH_OPTION: {"widgets": ["image_width"]}}
+    OPTIONS = {WIDTH_OPTION: {"widgets": ["image_width"]},
+               **{key: {"widgets": [key]} for key in DEFAULTS}}
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -28,11 +32,36 @@ class JPCOptions(ProviderOptions):
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(hint)
+        layout.addWidget(QLabel("Lookup methods (in order):", self))
+        for key, label in (("barcode_lookup", "Barcode lookup"),
+                           ("url_lookup", "JPC URL relationship lookup"),
+                           ("search_lookup", "Artist and album search")):
+            checkbox = QCheckBox(label, self)
+            setattr(self, key, checkbox)
+            layout.addWidget(checkbox)
+        self.matching = QComboBox(self)
+        for mode, label in zip(MODES, ("Strict release matching", "Relaxed release matching",
+                                      "Release group matching")):
+            self.matching.addItem(label, mode)
+        match_form = QFormLayout()
+        match_form.addRow("Search matching:", self.matching)
+        layout.addLayout(match_form)
+        self.search_lookup.toggled.connect(self.matching.setEnabled)
+        layout.addWidget(QLabel("Strict requires edition evidence; relaxed allows some metadata differences; release group may use another edition.", self))
         layout.addStretch()
 
     def load(self):
         width = normalize_width(self.api.plugin_config[WIDTH_OPTION])
         self.image_width.setCurrentIndex(self.image_width.findData(width))
+        for key in ('barcode_lookup', 'url_lookup', 'search_lookup'):
+            value = self.api.plugin_config[key]
+            getattr(self, key).setChecked(DEFAULTS[key] if value is None else bool(value))
+        mode = self.api.plugin_config['matching']
+        self.matching.setCurrentIndex(self.matching.findData(mode if mode in MODES else 'strict'))
+        self.matching.setEnabled(self.search_lookup.isChecked())
 
     def save(self):
         self.api.plugin_config[WIDTH_OPTION] = normalize_width(self.image_width.currentData())
+        for key in ('barcode_lookup', 'url_lookup', 'search_lookup'):
+            self.api.plugin_config[key] = getattr(self, key).isChecked()
+        self.api.plugin_config['matching'] = self.matching.currentData() or 'strict'

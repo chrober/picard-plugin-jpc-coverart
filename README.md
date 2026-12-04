@@ -1,7 +1,6 @@
 # JPC Cover Art for MusicBrainz Picard 3
 
-Early test version (0.1.4). A standalone cover art provider using an exact
-release barcode, with no external Python dependencies or API keys.
+Early test version (0.2.0). A standalone cover art provider using a barcode, a MusicBrainz JPC relationship, or an artist/album search, with no external Python dependencies or API keys.
 
 ## Installation
 
@@ -15,7 +14,7 @@ https://github.com/chrober/picard-plugin-jpc-coverart
 Enable the plugin, then enable **JPC** in Options > Cover Art > Cover Art
 Providers. Place it after the Cover Art Archive release provider and before
 the release-group fallback if you prefer edition-specific artwork.
-Reload a release with a valid barcode and no cover returned by earlier providers.
+Reload a release with a barcode or artist/album metadata and no cover returned by earlier providers.
 
 Example: Strange Kind Of Women – Made In Germany I: Live, EAN 0710347134121.
 The observed JPC URL is:
@@ -31,12 +30,22 @@ tries the next smaller candidate (2400 → 1200 → 600, or 1200 → 600).
 Once a front image is accepted, the remaining candidates are skipped.
 Picard's separate cover art processing settings still apply.
 
+### Lookup methods
+Enable or disable barcode, JPC product URL relationship, and artist/album search independently.
+Methods run in that order. The first valid downloaded image is queued for Picard processing.
+Search reads at most six product pages, checks structured product metadata, and caches up
+to 48 successful HTML responses in memory. Strict mode (default) requires matching artist,
+title, format and catalogue number or matching track order plus year/label evidence;
+known contradictory edition fields and tied distinct barcodes are rejected. Relaxed mode
+requires matching artist/title and rejects known barcode or format conflicts, then ranks
+edition evidence. Release group mode allows different editions and selects the first
+matching artist/title. No automatic MusicBrainz edits are made.
+
 ## Scope and limitations
 
-- EAN-13 and UPC-A only, with GTIN check digit validation.
+- Direct barcode lookup supports EAN-13 and UPC-A with check digit validation.
 - Front cover only; uses the observed JPC image URL pattern with configurable requested width (2400 by default). Actual image dimensions depend on the source available from JPC and Picard's cover art settings.
-- Uses Picard's standard cover art queue for descending-width fallback. It does
-  not query by artist or title, and skips releases without supported barcodes.
+- Barcode-only lookups use Picard's native queue. Alternative methods use asynchronous downloads and queue the first valid image; if Picard subsequently filters it out, the next provider is used.
 - No MusicBrainz edits, no Cover Art Archive uploads. Picard handles storage
   and embedding using the user's own cover art settings.
 - No official JPC API or license for public redistribution is assumed.
@@ -47,7 +56,7 @@ Picard's separate cover art processing settings still apply.
   the exact cover. Inspect the returned image before saving.
 - The provider API was checked against Picard 3.0.5 source; offline tests use
   a mock API matching Picard's configuration access (including the absence of dict.get()). The original 600-pixel provider has been manually verified in Picard;
-  the configurable width, native options page and fallback still need a manual integration test. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
+  the alternative lookup workflow and actual search URL/HTML need manual integration testing. A successful response with smaller actual dimensions is accepted; the server's placeholder behavior has not been verified.
 
 ## Tests
 
