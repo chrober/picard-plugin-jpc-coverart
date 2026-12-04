@@ -45,7 +45,7 @@ def product_url(value):
         return None
     # Reject dot segments and encoded path delimiters before reconstructing URLs.
     if any(segment in (".", "..") for segment in parts.path.split("/")) or re.search(
-        r"%2f|%5c|%2e|\\\\", parts.path, re.I
+        r"%2f|%5c|%2e|\\", parts.path, re.I
     ):
         return None
     return BASE + parts.path.rstrip("/")

@@ -715,6 +715,18 @@ class LookupTests(unittest.TestCase):
         html = f'<a href="{PRODUCT_URL}">CD</a><a href="{duplicate}">Same CD</a><a href="{other}">LP</a>'
         self.assertEqual(plugin.search_results(html), [PRODUCT_URL, other])
 
+    def test_unsafe_product_paths_are_rejected(self):
+        for path in (
+            r"/poprock/detail\other/hnum/123",
+            "/poprock/%2e%2e/hnum/123",
+            "/poprock/%2fother/hnum/123",
+            "/poprock/%5cother/hnum/123",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    plugin.search_results(f'<a href="{path}">Invalid</a>'), []
+                )
+
     def test_malformed_relationships_are_ignored(self):
         release = {
             "relations": [
