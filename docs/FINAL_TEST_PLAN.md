@@ -98,10 +98,11 @@ confirmed by live evidence.
 
 ## 5. Release gates outside Picard
 
-- Review current terms and robots rules for each relevant host, including
-  media1.jpc.de. Record HTTP status and redirect destination if any. A
-  missing robots file is distinct from a prohibition or transient failure.
-  No express permission is requested or assumed.
+- Initial crawler-policy check completed on 2026-12-04: maintainer-supplied
+  main-domain rules and image-host HTTP 200 response show no matching
+  exclusion for the ordinary example lookup paths under User-agent: *.
+  See [THIRD_PARTY_USAGE.md](THIRD_PARTY_USAGE.md). Confirm the review is
+  still current before release. No express permission is requested or assumed.
 - Personally review the source and verify the tested behavior. See
   RELEASE_CHECKLIST.md and the MetaBrainz AI-use policy.
 - Resolve failures or explicitly assess remaining unexercised cases before

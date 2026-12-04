@@ -37,11 +37,23 @@ Named crawlers have separate rules; their permissions do not transfer to Picard
 or this plugin. This assessment concerns the example paths under the general
 group, not every possible linked product URL or redirect.
 
-The image endpoint uses a different host, `media1.jpc.de`, with paths such as
-`/image/w2400/front/0/0710347134121.jpg`. Its robots.txt was not available
-for verification in this review. The live www.jpc.de robots.txt could not be
-retrieved by the review tool either; the supplied text is the basis for the
-observations above.
+The image endpoint uses a different host, `media1.jpc.de`. On 2026-12-04
+the maintainer retrieved [its robots.txt](https://media1.jpc.de/robots.txt)
+using curl: HTTP 200 OK, server Date 18:24:04 GMT, Content-Type text/plain,
+Last-Modified 2026-11-24 08:57:16 GMT. The supplied body contains the same
+rules as the earlier main-domain copy. No redirect was shown. Response
+cookies are intentionally omitted from this record.
+
+| Example path on media1.jpc.de | General-group observation |
+| --- | --- |
+| `/image/w600/front/0/0710347134121.jpg` | No matching Disallow in supplied text |
+| `/image/w1200/front/0/0710347134121.jpg` | No matching Disallow in supplied text |
+| `/image/w2400/front/0/0710347134121.jpg` | No matching Disallow in supplied text |
+
+Both assessments are based on maintainer-supplied responses, not independent
+live retrieval by the review tool. No conflict with the ordinary search,
+music product or front-image example paths was identified under the general
+crawler group as of the review date.
 
 Under [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html), robots rules
 are service-specific and are not access authorization. The current plugin does
@@ -61,8 +73,9 @@ traffic but do not constitute a legal safe harbor or a global traffic limit.
 
 ## Remaining review
 
-Recheck current public terms and crawler rules for each relevant host before
-stable release, investigate any conflicting rule, and document the outcome.
+The initial host-specific crawler review is complete as of 2026-12-04.
+Recheck public terms and crawler rules if they change or become stale before
+stable release; investigate and document any conflicting rule.
 Do not infer authorization from comparable tools, lack of known complaints,
 or a successful HTTP response. Review and respond to any documented rights or
 access concerns. A qualified legal review remains an option without contacting JPC.

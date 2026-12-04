@@ -23,7 +23,8 @@ personal review.
 - [ ] Personally review all AI-assisted code, including asynchronous request lifecycle and error paths.
 - [ ] Complete the remaining manual tests and record the actual Picard version and tested commit.
 - [x] Document the intended personal-collection use, lack of express JPC permission, existing safeguards and residual third-party rights risks in the [usage notes](THIRD_PARTY_USAGE.md), README and manifest.
-- [ ] Before stable release, review the then-current public terms and host-specific robots.txt rules (including the image host); record any conflicts and address them. The maintainer has elected not to request express permission. This is not a finding of legal authorization.
+- [x] Record the 2026-12-04 review of public terms and supplied host-specific robots.txt rules, including the HTTP 200 image-host response. No matching exclusion was identified for the ordinary example lookup paths. The maintainer has elected not to request express permission. This is not a finding of legal authorization.
+- [ ] Before stable release, confirm the recorded third-party review is still current and assess residual rights and access risks; address any changed or conflicting rules.
 - [ ] Verify actual JPC search results and product JSON-LD (including no-result and malformed responses).
 - [ ] Verify missing images and placeholder responses.
 - [ ] Audit HTTP errors, timeouts, cancellation, album removal, reload of an in-progress album, plugin disable and request volume.
