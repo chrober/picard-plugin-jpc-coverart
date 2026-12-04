@@ -330,7 +330,9 @@ class Tests(unittest.TestCase):
                                     (set(), [2400, 1200, 600])):
             with self.subTest(available=available):
                 provider = self.provider("0710347134121", width=2400)
-                url = lambda size: f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
+                def url(size):
+                    return f"https://media1.jpc.de/image/w{size}/front/0/0710347134121.jpg"
+
                 requests, active, _ = attach_network(provider, {url(size): b"x" * 1500 for size in available})
                 provider.queue_images()
                 drain_callbacks()
