@@ -37,8 +37,6 @@
 ## Remaining manual checks
 
 - Successful lookup for a release with a genuinely absent barcode.
-- Relaxed mode, with an edition difference that strict mode rejects.
-- Group mode choosing a different medium/edition; verify the returned artwork visually.
 - Successful smaller-image fallback (offline tests cover this; no live positive example confirmed).
 - Active HTTP transfer cancellation, plugin disable mid-request, timeout and server cooldown (prefer controlled/offline simulation over deliberate requests to trigger server limits).
 - Actual JPC placeholder artwork and visual verification of cover suitability.
@@ -100,3 +98,14 @@ a block-level manual confirmation, not a new debug-log analysis. Individual
 measurements, installed Picard patch version, exact plugin revision and whether
 optional controls or external image saving were exercised were not supplied.
 Successful smaller-size fallback remains separately unconfirmed in live use.
+
+## Final acceptance: matching strategies (2026-12-09)
+
+The maintainer reported successful testing following the proposed strict versus
+relaxed comparison for Alice in Chains – Dirt (2001 CD, release
+27e080ab-ceb7-4a85-80b8-d7315ab67021) and the strict, relaxed and group comparison
+for the 2022 Digital Media release (e83ad027-db6b-4dc8-aaa5-866a00d1e17f).
+This is a manual confirmation of the proposed comparison tests; no new debug
+logs, candidate scores or selected product IDs were supplied. A positive live
+strict search with a genuinely absent barcode remains unconfirmed. The lifecycle
+and fallback block and personal code review remain outstanding.

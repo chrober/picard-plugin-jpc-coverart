@@ -53,6 +53,10 @@ any actual saving test. Clear or reload album results between attempts.
 
 ## 3. Search matching
 
+Status: maintainer reported successful completion of the proposed Alice in Chains
+comparison tests on 2026-12-09. No new debug logs were supplied. A positive
+strict lookup for a genuinely barcode-free release remains unconfirmed in live use.
+
 For all search checks: barcode and relationship lookup off, search on,
 square-only off, width 600. Disable other providers to isolate JPC.
 
