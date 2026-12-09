@@ -21,14 +21,15 @@ personal review.
 ## Before a stable release or registry submission
 
 - [ ] Personally review all AI-assisted code, including asynchronous request lifecycle and error paths.
-- [ ] Complete the remaining manual tests and record the actual Picard version and tested commit.
+- [x] Record maintainer confirmation of the requested settings, image storage, matching comparisons, reload, parallel loading and provider priority checks (see [test report](TEST_REPORT.md)).
+- [ ] Record the actual Picard version and tested revision if available, and assess remaining unexercised cases explicitly rather than treating them as passed.
 - [x] Document the intended personal-collection use, lack of express JPC permission, existing safeguards and residual third-party rights risks in the [usage notes](THIRD_PARTY_USAGE.md), README and manifest.
 - [x] Record the 2026-12-04 review of public terms and supplied host-specific robots.txt rules, including the HTTP 200 image-host response. No matching exclusion was identified for the ordinary example lookup paths. The maintainer has elected not to request express permission. This is not a finding of legal authorization.
 - [ ] Before stable release, confirm the recorded third-party review is still current and assess residual rights and access risks; address any changed or conflicting rules.
 - [ ] Verify actual JPC search results and product JSON-LD (including no-result and malformed responses).
 - [ ] Verify missing images and placeholder responses.
 - [ ] Audit HTTP errors, timeouts, cancellation, album removal, reload of an in-progress album, plugin disable and request volume.
-- [ ] Monitor the unreproduced Opus IV processing omission; investigate if it recurs.
+- [x] Repeat parallel loading including Opus IV; maintainer reported success on 2026-12-09. Root cause of the earlier omission remains unknown; investigate if it recurs.
 - [ ] Run the official manifest validator and all CI checks.
 
 ## Manual acceptance matrix

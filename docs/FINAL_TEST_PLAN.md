@@ -98,6 +98,11 @@ not results of running the plugin.
 
 ## 4. Lifecycle and fallback
 
+Status: on 2026-12-09 the maintainer reported success for the requested reload,
+parallel-album and earlier-provider priority checks (4a–4c). No new logs were
+supplied. Plugin disable during an active lookup and active HTTP transfer
+cancellation were not separately confirmed.
+
 - With search-only enabled and cache cleared by restarting Picard, load a
   known search release and reload the same album while a JPC request is
   pending, if Picard allows it. Check final artwork, task completion, absence

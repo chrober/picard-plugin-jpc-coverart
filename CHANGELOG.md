@@ -34,10 +34,15 @@ on main before creating the stable version tag; no separate RC tag is planned.
   passed on the 0.2.6 runtime baseline.
 - Real Picard logs confirm the three lookup methods, strict matching, filtering,
   multiple albums, queued-request cancellation and fallback to other providers.
-- Successful searches without a barcode, relaxed and cross-edition group matching,
-  settings persistence and additional lifecycle cases still need manual verification.
+- The maintainer reported successful final settings and image storage tests,
+  strict/relaxed and cross-edition group comparisons, reload, parallel loading
+  and provider-priority checks. No new debug logs accompanied these reports.
+- Positive strict searches with a genuinely absent barcode, successful smaller-size
+  fallback, real placeholders, plugin disable mid-lookup and active-transfer
+  cancellation remain unconfirmed in live use.
 - One JPC image was queued but not processed in a multi-album run; the isolated
-  retest succeeded. Root cause is unknown. See the [test report](docs/TEST_REPORT.md).
+  retest succeeded and the maintainer reported a successful later parallel test.
+  Root cause is unknown. See the [test report](docs/TEST_REPORT.md).
 - No official JPC API or permission for public artwork redistribution is assumed.
   No artwork uploads or MusicBrainz edits are performed.
 - Maintainer review, review of current third-party terms and crawler rules, and

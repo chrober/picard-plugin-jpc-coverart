@@ -2,7 +2,7 @@
 
 ## Scope and environment
 
-- Date: 2026-12-04.
+- Dates: 2026-12-04 and 2026-12-09.
 - Windows desktop, MusicBrainz Picard 3; target API checked against Picard 3.0.5. Exact installed Picard patch version was not captured in the supplied logs.
 - JPC Cover Art development version 0.2.4 (reported test baseline; commit [de74ca7](https://github.com/chrober/picard-plugin-jpc-coverart/commit/de74ca7738a717775e082b8f8009955377b38427)). Exact installed plugin commit was not independently recorded.
 - Source: manual debug logs supplied by the tester. No raw logs are included because they may contain credentials, file paths and other private information.
@@ -78,12 +78,13 @@ PluginApi.web_service exposes the actual WebService and that the provider
 uses the documented asynchronous WAIT/next_in_queue contract, task API and
 post-removal hook. This is not a human code-review sign-off.
 
-Additional lifecycle scenario to test: reloading the same album while an
+Lifecycle scenario reviewed: reloading the same album while an
 asynchronous lookup is pending. Picard Album.load clears pending tasks, whereas
 the plugin checks album object identity. A stale lookup could potentially survive
 a reload; this has not been demonstrated in the logs and no fix is claimed.
-Check for stale assignments, unknown-task completion warnings and queue stalls.
-Do not assume the earlier Opus IV processing omission shares this cause.
+The maintainer subsequently reported a successful reload test (see below),
+without new logs confirming request timing or task completion. Do not assume
+the earlier Opus IV processing omission shares this cause.
 
 No further search-ranking changes are planned for this release. The remaining
 manual checks listed above and the maintainer's personal review remain open.
@@ -107,5 +108,23 @@ relaxed comparison for Alice in Chains – Dirt (2001 CD, release
 for the 2022 Digital Media release (e83ad027-db6b-4dc8-aaa5-866a00d1e17f).
 This is a manual confirmation of the proposed comparison tests; no new debug
 logs, candidate scores or selected product IDs were supplied. A positive live
-strict search with a genuinely absent barcode remains unconfirmed. The lifecycle
-and fallback block and personal code review remain outstanding.
+strict search with a genuinely absent barcode remains unconfirmed.
+
+## Final acceptance: lifecycle and provider priority (2026-12-09)
+
+The maintainer reported successful completion of the requested checks:
+
+- Reloading Strange Kind of Women – Made In Germany I: Live during a search.
+- Parallel loading of Abigor – Opus IV, Nachthymnen, Orkblut, Alice in Chains –
+  Dirt and 4 Non Blondes – Bigger, Better, Faster, More!, including provider fallback.
+- Earlier-provider priority with a front cover supplied by Cover Art Archive.
+
+This is a manual confirmation of the proposed test block, not a new debug-log
+analysis. Exact request timing, task completion counts and per-album provider
+results were not independently recorded. The earlier Opus IV omission was not
+reported again; its root cause remains unknown. Disabling the plugin mid-lookup,
+active-transfer cancellation, a successful smaller-image fallback, a genuinely
+barcode-free positive strict lookup and real placeholder responses remain
+unconfirmed in live use. Controlled offline tests are preferred for network
+failure paths. The maintainer's personal source review and explicit assessment
+of remaining unexercised cases are still required before stable release.
