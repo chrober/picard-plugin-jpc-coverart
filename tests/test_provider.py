@@ -935,7 +935,9 @@ class LookupTests(unittest.TestCase):
                 )
                 self.assertEqual(len(provider.queued), int(enabled))
         logs = []
-        candidate = dict(self.wanted(), artist="Hour Glass (R&B)", barcode="0710347134121")
+        candidate = dict(
+            self.wanted(), artist="Hour Glass (R&B)", barcode="0710347134121"
+        )
         wanted = dict(self.wanted(), artist="Hour Glass")
 
         def debug(*args):

@@ -83,7 +83,8 @@ class JPCOptions(ProviderOptions):
         match_hint.setWordWrap(True)
         layout.addWidget(match_hint)
         self.ignore_artist_genre_suffix = QCheckBox(
-            self.api.tr("options.genre_suffix", "Ignore JPC artist genre suffixes"), self
+            self.api.tr("options.genre_suffix", "Ignore JPC artist genre suffixes"),
+            self,
         )
         self.ignore_artist_genre_suffix.setToolTip(
             self.api.tr(
