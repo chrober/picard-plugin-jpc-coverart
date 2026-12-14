@@ -100,8 +100,12 @@ not results of running the plugin.
 
 [MusicBrainz release](https://musicbrainz.org/release/2a5117d5-6ecf-4b24-ae2f-1de7232388ce).
 JPC products 9731331 (CD) and 9692782 (LP) are displayed as Hour Glass (R&B).
-Prior logs showed barcode HTTP 404 and artist mismatch in group mode. The
-raw byArtist JSON-LD name was not independently inspected.
+Prior logs showed barcode HTTP 404 and artist mismatch in group mode.
+Status: positive opt-in regression passed on 2026-12-14. The new debug log
+confirms the parsed artist name Hour Glass (R&B), both products eligible,
+product 9731331 selected and a 2400 × 2400 JPEG assigned to all 18 files.
+See [TEST_REPORT.md](TEST_REPORT.md). Opt-out after update, persistence and
+restore-defaults have automated coverage but were not separately verified live.
 
 Use search only, group matching, square-only off and JPC first (or alone).
 With Ignore JPC artist genre suffixes off, expect the original rejection.

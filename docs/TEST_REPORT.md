@@ -138,4 +138,22 @@ for artist mismatch. Their public listings display Hour Glass (R&B); the raw
 JSON-LD artist value was not independently verified. CAA provided a 496 × 496
 cover. The new opt-in suffix matching option is intended to address this
 case without changing default matching or edition safeguards. New offline
-regressions are added; live verification remains pending.
+regressions passed on the updated runtime: [56 tests, lint, formatting and
+registry validation](https://github.com/chrober/picard-plugin-jpc-coverart/actions/runs/49332842607)
+on commit f81b82e.
+
+Follow-up live test on 2026-12-14: the original barcode still returned 404
+at all three widths. The search and six product pages were cached. Both
+relevant candidates logged the parsed artist 'Hour Glass (R&B)' matching
+'Hour Glass' after the opt-in exception, and were eligible in group mode.
+Unrelated artists were rejected. Product 9731331 was selected; its image
+barcode 0821229000158 yielded a 469059-byte, 2400 × 2400 JPEG, processed to
+800 × 800 and assigned to metadata for all 18 MP3 files. All four JPC
+request tasks completed. From first JPC task to metadata assignment: 3.17 s
+(including the failed barcode requests, cached search and image processing).
+A MusicBrainz 503 before the lookup recovered via Picard's retry. No further
+cover provider was invoked in the supplied log. The parsed-name diagnosis
+and positive opt-in behavior are confirmed. The updated opt-out behavior,
+settings persistence and default restoration remain automated-tested rather
+than separately verified in this live log. Actual disk writes and visual
+cover suitability are not established by the log.
