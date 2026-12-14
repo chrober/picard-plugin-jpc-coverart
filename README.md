@@ -56,6 +56,15 @@ edition evidence. Release group mode allows different editions and selects the f
 matching artist/title. This is a title/artist heuristic, not a verification of a
 MusicBrainz release-group identifier. No automatic MusicBrainz edits are made.
 
+**Ignore JPC artist genre suffixes** (off by default) optionally accepts one
+recognized trailing genre suffix on the JPC artist name, such as `Hour Glass (R&B)`.
+Supported suffixes: R&B, Jazz, Rock, Pop, Blues, Soul, Funk and Metal. Other
+parenthetical names and the MusicBrainz name remain unchanged. This option
+applies to artist/album search in all three modes; title and edition rules
+remain unchanged. It can conflate different artists with the same name, so
+verify the artwork. Debug logs include both artist names on mismatch and
+report when this exception is used.
+
 ## Scope and limitations
 
 - Direct barcode lookup supports EAN-13 and UPC-A with check digit validation.

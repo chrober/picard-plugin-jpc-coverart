@@ -4,7 +4,8 @@ Target: a stable, personally reviewed Picard 3 plugin, registered as a community
 
 ## Stable release preparation
 
-- [x] Freeze the runtime code at development version 0.2.6 (commit 07fbade).
+- [x] Establish the tested runtime baseline 0.2.6 (commit 07fbade).
+- [ ] Verify the subsequent opt-in artist genre suffix change in Picard using the Hour Glass regression in [FINAL_TEST_PLAN.md](FINAL_TEST_PLAN.md).
 - [x] Record live tests of barcode, relationship and strict artist/album lookups, including provider fallback and album removal.
 - [x] Record the successful regression of the search category filter.
 - [x] Verify the 0.2.6 CI run: 52 tests, Ruff lint/format and official manifest validation.

@@ -7,7 +7,7 @@ sanitized log lines. The public author is Christoph O'Bermair.
 The three lookup methods, positive strict matching, rectangular rejection,
 missing-image fallback, search category filtering, queued cancellation and
 provider interoperability already have manual evidence in TEST_REPORT.md.
-Do not repeat the whole test matrix unless runtime code changes.
+Do not repeat the whole test matrix for a narrowly scoped change; retest changed behavior.
 
 ## 1. Settings and persistence (no JPC traffic required)
 
@@ -21,7 +21,7 @@ Status: maintainer reported successful completion on 2026-12-04.
   reopen. With all three methods off, JPC should not make requests when an
   album is reloaded (other providers may run).
 - Use Picard's restore-defaults control for the JPC options page, if offered:
-  width 2400, square-only off, all three methods on, strict matching.
+  width 2400, square-only off, all three methods on, strict matching, genre suffix matching off.
 - Inspect the JPC options in English and German after changing Picard's
   language as needed. Verify readable labels, no grayed-out page, no errors.
   Restore the preferred language.
@@ -95,6 +95,21 @@ not results of running the plugin.
   rejection of that CD (barcode and format differ) and group eligibility
   if artist/title match exactly. Check the actual selected product.
 - A genuinely barcode-free, successful strict fixture is still needed.
+
+### Regression: Hour Glass – Power of Love (2026-12-14)
+
+[MusicBrainz release](https://musicbrainz.org/release/2a5117d5-6ecf-4b24-ae2f-1de7232388ce).
+JPC products 9731331 (CD) and 9692782 (LP) are displayed as Hour Glass (R&B).
+Prior logs showed barcode HTTP 404 and artist mismatch in group mode. The
+raw byArtist JSON-LD name was not independently inspected.
+
+Use search only, group matching, square-only off and JPC first (or alone).
+With Ignore JPC artist genre suffixes off, expect the original rejection.
+Turn it on, save, reload: if the structured artist name has the known suffix
+and title matches, expect eligibility and a cover if the image is available.
+Check the new artist diagnostic and visually verify the cover. Strict and
+relaxed still reject a different barcode. Reopen options to confirm persistence;
+restore defaults and verify the option is off.
 
 ## 4. Lifecycle and fallback
 

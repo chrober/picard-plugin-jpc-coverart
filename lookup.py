@@ -16,6 +16,7 @@ DEFAULTS = {
     "search_lookup": True,
     "matching": "strict",
     "square_only": False,
+    "ignore_artist_genre_suffix": False,
 }
 MODES = ("strict", "relaxed", "group")
 
@@ -24,6 +25,26 @@ def normalized(value):
     return " ".join(
         re.findall(r"\w+", unicodedata.normalize("NFKC", str(value or "")).casefold())
     )
+
+
+# Deliberately narrow allowlist, not arbitrary parenthetical disambiguation.
+_ARTIST_GENRE_SUFFIX = re.compile(
+    r"\s+\((?:r\s*&\s*b|jazz|rock|pop|blues|soul|funk|metal)\)\s*$",
+    re.IGNORECASE,
+)
+
+
+def artist_matches(wanted, candidate, ignore_artist_genre_suffix=False):
+    """Compare names, optionally ignoring one known suffix on the JPC side."""
+    name = normalized(wanted)
+    if not name:
+        return False
+    if name == normalized(candidate):
+        return True
+    if not ignore_artist_genre_suffix or not isinstance(candidate, str):
+        return False
+    base = _ARTIST_GENRE_SUFFIX.sub("", candidate, count=1)
+    return name == normalized(base)
 
 
 def many(value):
@@ -300,17 +321,30 @@ def release_facts(metadata, release):
     )
 
 
-def match_score(wanted, candidate, mode, debug=None):
+def match_score(
+    wanted, candidate, mode, debug=None, *, ignore_artist_genre_suffix=False
+):
     def report(reason):
         if debug:
             debug("JPC %s candidate %s: %s", mode, candidate.get("url"), reason)
 
-    for key in ("artist", "title"):
-        if not normalized(wanted.get(key)) or normalized(wanted[key]) != normalized(
-            candidate.get(key)
-        ):
-            report(f"rejected: {key} mismatch or missing")
-            return None
+    wanted_artist, candidate_artist = wanted.get("artist"), candidate.get("artist")
+    if not artist_matches(wanted_artist, candidate_artist, ignore_artist_genre_suffix):
+        report(
+            f"rejected: artist mismatch or missing "
+            f"(wanted={wanted_artist!r}, candidate={candidate_artist!r})"
+        )
+        return None
+    if normalized(wanted_artist) != normalized(candidate_artist):
+        report(
+            f"artist matched after ignoring JPC genre suffix: "
+            f"{candidate_artist!r} matches {wanted_artist!r}"
+        )
+    if not normalized(wanted.get("title")) or normalized(wanted["title"]) != normalized(
+        candidate.get("title")
+    ):
+        report("rejected: title mismatch or missing")
+        return None
     if mode == "group":
         report("eligible: artist and title match")
         return 0
@@ -373,12 +407,20 @@ def match_score(wanted, candidate, mode, debug=None):
     return score
 
 
-def choose_candidate(wanted, candidates, mode, debug=None):
-    scored = [
-        (score, candidate)
-        for candidate in candidates
-        if (score := match_score(wanted, candidate, mode, debug=debug)) is not None
-    ]
+def choose_candidate(
+    wanted, candidates, mode, debug=None, *, ignore_artist_genre_suffix=False
+):
+    scored = []
+    for candidate in candidates:
+        score = match_score(
+            wanted,
+            candidate,
+            mode,
+            debug=debug,
+            ignore_artist_genre_suffix=ignore_artist_genre_suffix,
+        )
+        if score is not None:
+            scored.append((score, candidate))
     if not scored:
         return None
     best = max(score for score, _ in scored)

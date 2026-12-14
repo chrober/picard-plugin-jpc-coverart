@@ -82,12 +82,29 @@ class JPCOptions(ProviderOptions):
         )
         match_hint.setWordWrap(True)
         layout.addWidget(match_hint)
+        self.ignore_artist_genre_suffix = QCheckBox(
+            self.api.tr("options.genre_suffix", "Ignore JPC artist genre suffixes"), self
+        )
+        self.ignore_artist_genre_suffix.setToolTip(
+            self.api.tr(
+                "options.genre_suffix_hint",
+                "Allow known trailing genre suffixes, e.g. Hour Glass (R&B), when matching artist names. This may match different artists with the same name. Edition checks still apply.",
+            )
+        )
+        layout.addWidget(self.ignore_artist_genre_suffix)
+        self.search_lookup.toggled.connect(self.ignore_artist_genre_suffix.setEnabled)
         layout.addStretch()
 
     def load(self):
         width = normalize_width(self.api.plugin_config[WIDTH_OPTION])
         self.image_width.setCurrentIndex(self.image_width.findData(width))
-        for key in ("barcode_lookup", "url_lookup", "search_lookup", "square_only"):
+        for key in (
+            "barcode_lookup",
+            "url_lookup",
+            "search_lookup",
+            "square_only",
+            "ignore_artist_genre_suffix",
+        ):
             value = self.api.plugin_config[key]
             getattr(self, key).setChecked(
                 DEFAULTS[key] if value is None else bool(value)
@@ -97,11 +114,18 @@ class JPCOptions(ProviderOptions):
             self.matching.findData(mode if mode in MODES else "strict")
         )
         self.matching.setEnabled(self.search_lookup.isChecked())
+        self.ignore_artist_genre_suffix.setEnabled(self.search_lookup.isChecked())
 
     def save(self):
         self.api.plugin_config[WIDTH_OPTION] = normalize_width(
             self.image_width.currentData()
         )
-        for key in ("barcode_lookup", "url_lookup", "search_lookup", "square_only"):
+        for key in (
+            "barcode_lookup",
+            "url_lookup",
+            "search_lookup",
+            "square_only",
+            "ignore_artist_genre_suffix",
+        ):
             self.api.plugin_config[key] = getattr(self, key).isChecked()
         self.api.plugin_config["matching"] = self.matching.currentData() or "strict"

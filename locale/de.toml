@@ -12,3 +12,5 @@
 "options.group" = "Abgleich der Veröffentlichungsgruppe"
 "options.matching" = "Trefferabgleich:"
 "options.match_hint" = "Der strenge Abgleich verlangt editionsspezifische Hinweise; der weniger strenge Abgleich erlaubt einige Metadatenabweichungen. Der Abgleich der Veröffentlichungsgruppe kann eine andere Edition verwenden."
+"options.genre_suffix" = "JPC-Genre-Zusätze im Künstlernamen ignorieren"
+"options.genre_suffix_hint" = "Erlaubt bekannte Genre-Zusätze am Ende von Künstlernamen, z. B. Hour Glass (R&B). Dadurch können unterschiedliche Künstler mit gleichem Namen verwechselt werden. Editionsprüfungen gelten weiterhin."

@@ -67,7 +67,7 @@ changes were partially verified in the following 0.2.5 tests.
 
 ## Final acceptance scope
 
-The runtime code is frozen at 0.2.6 for v0.3.0 preparation. Final acceptance is
+The original runtime baseline for v0.3.0 preparation was 0.2.6; see the later artist suffix regression for the narrowly scoped subsequent change. Final acceptance is
 performed on main without a separate RC tag. The live checks above do not yet
 constitute full stable-release acceptance. See [FINAL_TEST_PLAN.md](FINAL_TEST_PLAN.md).
 The precise installed Picard patch version and exact installed plugin revision
@@ -128,3 +128,14 @@ barcode-free positive strict lookup and real placeholder responses remain
 unconfirmed in live use. Controlled offline tests are preferred for network
 failure paths. The maintainer's personal source review and explicit assessment
 of remaining unexercised cases are still required before stable release.
+
+## Artist genre suffix regression (2026-12-14)
+
+Hour Glass – Power of Love (2a5117d5-6ecf-4b24-ae2f-1de7232388ce):
+all three barcode image sizes returned HTTP 404 for 0077779882625. Group
+search selected six products including JPC 9731331 and 9692782, both rejected
+for artist mismatch. Their public listings display Hour Glass (R&B); the raw
+JSON-LD artist value was not independently verified. CAA provided a 496 × 496
+cover. The new opt-in suffix matching option is intended to address this
+case without changing default matching or edition safeguards. New offline
+regressions are added; live verification remains pending.

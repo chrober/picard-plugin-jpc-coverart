@@ -3,7 +3,7 @@
 ## 0.3.0 (unreleased)
 
 First planned stable release of JPC Cover Art for MusicBrainz Picard 3.
-Consolidates the development work through 0.2.6. Final acceptance is performed
+Consolidates the development work through 0.2.6 and the subsequent opt-in artist matching improvement. Final acceptance is performed
 on main before creating the stable version tag; no separate RC tag is planned.
 
 ### Cover art and settings
@@ -16,6 +16,8 @@ on main before creating the stable version tag; no separate RC tag is planned.
 - Optional square-only filtering. Once a valid rectangular image is found,
   smaller variants of that barcode are skipped.
 - Native Picard settings, English and German translations.
+- Opt-in matching of known trailing JPC artist genre suffixes, e.g. Hour Glass (R&B).
+  Title and edition checks remain unchanged; diagnostics include the compared artist names.
 
 ### Reliability and efficiency
 

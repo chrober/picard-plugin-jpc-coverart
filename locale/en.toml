@@ -12,3 +12,5 @@
 "options.group" = "Release group matching"
 "options.matching" = "Search matching:"
 "options.match_hint" = "Strict requires edition evidence; relaxed allows some metadata differences; release group may use another edition."
+"options.genre_suffix" = "Ignore JPC artist genre suffixes"
+"options.genre_suffix_hint" = "Allow known trailing genre suffixes, e.g. Hour Glass (R&B), when matching artist names. This may match different artists with the same name. Edition checks still apply."

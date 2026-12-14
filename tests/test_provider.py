@@ -74,6 +74,9 @@ class CheckBox:
     def isChecked(self):
         return self.checked
 
+    def setEnabled(self, enabled):
+        self.enabled = enabled
+
 
 class Widget:
     def __init__(self, *args):
@@ -329,6 +332,7 @@ class Tests(unittest.TestCase):
         )
         self.assertEqual(filters, [plugin.filter_jpc_image])
         self.assertFalse(config["square_only"])
+        self.assertFalse(config["ignore_artist_genre_suffix"])
         self.assertEqual(registered, [plugin.JPCProvider])
         self.assertEqual(config["image_width"], 2400)
         self.assertEqual(plugin.JPCProvider.OPTIONS, plugin.JPCOptions)
@@ -524,6 +528,7 @@ class LookupTests(unittest.TestCase):
         search=False,
         responses=None,
         square_only=False,
+        ignore_artist_genre_suffix=False,
     ):
         provider = Tests().provider(barcode)
         provider.metadata.update(
@@ -553,6 +558,7 @@ class LookupTests(unittest.TestCase):
             config.register_option(key, default)
         config["search_lookup"] = search
         config["square_only"] = square_only
+        config["ignore_artist_genre_suffix"] = ignore_artist_genre_suffix
         requests, active, _ = attach_network(provider, responses)
         self.assertTrue(provider.enabled())
         self.assertEqual(provider.queue_images(), CoverArtProvider.QueueState.WAIT)
@@ -615,6 +621,8 @@ class LookupTests(unittest.TestCase):
         page.load()
         self.assertTrue(page.search_lookup.isChecked())
         self.assertFalse(page.square_only.isChecked())
+        self.assertFalse(page.ignore_artist_genre_suffix.isChecked())
+        page.ignore_artist_genre_suffix.setChecked(True)
         page.square_only.setChecked(True)
         page.search_lookup.setChecked(False)
         page.matching.setCurrentIndex(page.matching.findData("group"))
@@ -625,6 +633,8 @@ class LookupTests(unittest.TestCase):
         self.assertTrue(reopened.square_only.isChecked())
         self.assertFalse(reopened.search_lookup.isChecked())
         self.assertFalse(reopened.matching.enabled)
+        self.assertTrue(reopened.ignore_artist_genre_suffix.isChecked())
+        self.assertFalse(reopened.ignore_artist_genre_suffix.enabled)
         self.assertEqual(reopened.matching.currentData(), "group")
 
     def test_square_only_rejects_rectangle_without_trying_smaller_sizes(self):
@@ -806,6 +816,137 @@ class LookupTests(unittest.TestCase):
             plugin.choose_candidate(digital, [candidate], "group", debug), candidate
         )
         self.assertIn("artist and title match", logs[-1])
+
+    def test_artist_genre_suffix_requires_opt_in(self):
+        wanted = dict(self.wanted(), artist="Hour Glass", title="Power of Love")
+        candidate = dict(
+            self.wanted(),
+            artist="Hour Glass (R&B)",
+            title="Power Of Love",
+            barcode="0821229000158",
+        )
+        for mode in ("strict", "relaxed", "group"):
+            with self.subTest(mode=mode):
+                self.assertIsNone(plugin.choose_candidate(wanted, [candidate], mode))
+                self.assertEqual(
+                    plugin.choose_candidate(
+                        wanted, [candidate], mode, ignore_artist_genre_suffix=True
+                    ),
+                    candidate,
+                )
+
+    def test_artist_genre_suffix_is_conservative(self):
+        for artist in (
+            "Hour Glass (Jazz)",
+            "Hour Glass (ROCK)",
+            "Hour Glass (R & B)",
+        ):
+            candidate = dict(self.wanted(), artist=artist, barcode="0821229000158")
+            self.assertEqual(
+                plugin.choose_candidate(
+                    dict(self.wanted(), artist="Hour Glass"),
+                    [candidate],
+                    "group",
+                    ignore_artist_genre_suffix=True,
+                ),
+                candidate,
+            )
+        for wanted_name, artist in (
+            ("Hour Glass", "Hour Glass (UK)"),
+            ("Hour Glass", "Hour Glass (R&B) (Jazz)"),
+            ("Hour Glass", "Hour Glass (R&B) Band"),
+            ("Hour Glass (Jazz)", "Hour Glass (R&B)"),
+            ("Hour Glass (R&B)", "Hour Glass"),
+            ("The Noise Conspiracy", "The (International) Noise Conspiracy"),
+            ("Sunn", "Sunn O)))"),
+            ("", " (Jazz)"),
+        ):
+            with self.subTest(artist=artist):
+                self.assertIsNone(
+                    plugin.choose_candidate(
+                        dict(self.wanted(), artist=wanted_name),
+                        [dict(self.wanted(), artist=artist)],
+                        "group",
+                        ignore_artist_genre_suffix=True,
+                    )
+                )
+        candidate = dict(
+            self.wanted(),
+            artist="The (International) Noise Conspiracy",
+            barcode="0710347134121",
+        )
+        self.assertEqual(
+            plugin.choose_candidate(
+                candidate, [candidate], "group", ignore_artist_genre_suffix=True
+            ),
+            candidate,
+        )
+
+    def test_artist_genre_suffix_preserves_other_matching_checks(self):
+        wanted = dict(self.wanted(), artist="Hour Glass", barcode="0710347134121")
+        candidate = dict(wanted, artist="Hour Glass (R&B)")
+        for mode in ("strict", "relaxed"):
+            for conflict in ({"barcode": "0821229000158"}, {"format": "vinyl"}):
+                self.assertIsNone(
+                    plugin.choose_candidate(
+                        wanted,
+                        [dict(candidate, **conflict)],
+                        mode,
+                        ignore_artist_genre_suffix=True,
+                    )
+                )
+        self.assertIsNone(
+            plugin.choose_candidate(
+                wanted,
+                [dict(candidate, year="1968")],
+                "strict",
+                ignore_artist_genre_suffix=True,
+            )
+        )
+        self.assertIsNone(
+            plugin.choose_candidate(
+                wanted,
+                [dict(candidate, title="Different album")],
+                "group",
+                ignore_artist_genre_suffix=True,
+            )
+        )
+
+    def test_artist_genre_suffix_provider_search_and_diagnostics(self):
+        image = plugin.cover_urls("0710347134121")[0]
+        query = plugin.search_url("Strange Kind Of Women", "Made In Germany I: Live")
+        html = product_html().replace(
+            '"Strange Kind Of Women"', '"Strange Kind Of Women (Rock)"'
+        )
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                plugin._CACHE.clear()
+                provider, requests = self.async_provider(
+                    search=True,
+                    ignore_artist_genre_suffix=enabled,
+                    responses={
+                        query: f'<a href="{PRODUCT_URL}">CD</a>'.encode(),
+                        PRODUCT_URL: html.encode(),
+                        image: b"x" * 1500,
+                    },
+                )
+                self.assertEqual(
+                    requests, [query, PRODUCT_URL] + ([image] if enabled else [])
+                )
+                self.assertEqual(len(provider.queued), int(enabled))
+        logs = []
+        candidate = dict(self.wanted(), artist="Hour Glass (R&B)", barcode="0710347134121")
+        wanted = dict(self.wanted(), artist="Hour Glass")
+
+        def debug(*args):
+            logs.append(args[0] % args[1:])
+
+        plugin.choose_candidate(wanted, [candidate], "group", debug)
+        self.assertIn("Hour Glass (R&B)", logs[-1])
+        plugin.choose_candidate(
+            wanted, [candidate], "group", debug, ignore_artist_genre_suffix=True
+        )
+        self.assertTrue(any("artist matched after ignoring" in log for log in logs))
 
     def test_search_url_uses_jpc_path(self):
         self.assertEqual(

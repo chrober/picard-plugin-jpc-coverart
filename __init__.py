@@ -123,6 +123,7 @@ class JPCProvider(CoverArtProvider):
         self._cancel_request = None
         self._request_count = 0
         self._wanted = release_facts(self.metadata, self._release())
+        self._ignore_artist_genre_suffix = self._setting("ignore_artist_genre_suffix")
         self._mode = self._setting("matching")
         if self._mode not in MODES:
             self._mode = "strict"
@@ -378,7 +379,11 @@ class JPCProvider(CoverArtProvider):
         url = next(self._products, None)
         if not url:
             candidate = choose_candidate(
-                self._wanted, self._candidates, self._mode, debug=self.api.logger.debug
+                self._wanted,
+                self._candidates,
+                self._mode,
+                debug=self.api.logger.debug,
+                ignore_artist_genre_suffix=self._ignore_artist_genre_suffix,
             )
             self.api.logger.debug(
                 "JPC %s matching result: %s",
